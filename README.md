@@ -1,2 +1,4 @@
-# criptanalysis_and_encryption
-proje
+# Setup
+pip install -r requirements.txt
+streamlit run app.py
+
