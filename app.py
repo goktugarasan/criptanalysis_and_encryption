@@ -99,7 +99,7 @@ with tab_attack:
             c1, c2, c3 = st.columns(3)
             c1.metric("Recovered Key", result.recovered_key)
             c2.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
-            c3.metric("Chi-Squared Score", result.metadata.get("chi_squared", "N/A"))
+            c3.metric("Log-Likelihood", result.metadata["log_likelihood"])
 
             st.text_area("Recovered Plaintext", result.recovered_plaintext, height=140)
 

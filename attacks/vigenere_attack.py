@@ -132,7 +132,7 @@ class VigenereAttacker(BaseAttacker):
 
         # Step 2: Take top IoC candidates plus all of their divisors
         top_lengths_set: set[int] = set()
-        for row in sorted(ioc_table, key=lambda r: r["diff_from_expected"])[:5]:
+        for row in sorted(ioc_table, key=lambda r: r["avg_ioc"], reverse=True)[:5]:
             length = row["key_length"]
             top_lengths_set.add(length)
             for d in range(2, length):
