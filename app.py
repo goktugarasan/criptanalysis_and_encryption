@@ -85,7 +85,7 @@ with tab_attack:
             c1, c2, c3 = st.columns(3)
             c1.metric("Recovered Key", result.recovered_key)
             c2.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
-            c3.metric("Chi-Squared Score", result.metadata["chi_squared"])
+            c3.metric("Log-Likelihood", result.metadata["log_likelihood"])
 
             st.text_area("Recovered Plaintext", result.recovered_plaintext, height=120)
             st.write("Top 5 Candidates:")
@@ -99,7 +99,7 @@ with tab_attack:
             c1, c2, c3 = st.columns(3)
             c1.metric("Recovered Key", result.recovered_key)
             c2.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
-            c3.metric("Log-Likelihood", result.metadata["log_likelihood"])
+            c3.metric("BIC Score", result.metadata["bic_score"])
 
             st.text_area("Recovered Plaintext", result.recovered_plaintext, height=140)
 
