@@ -1,4 +1,5 @@
 import streamlit as st
+import json
 import sys
 from pathlib import Path
 
@@ -14,6 +15,8 @@ from attacks.elgamal_attack import ElGamalAttacker
 from ciphers.elgamal import ElGamalCipher
 from ciphers.substitution import SubstitutionCipher
 from attacks.substitution_attack import SubstitutionAttacker
+from ciphers.hill import HillCipher
+from attacks.hill_attack import HillAttacker
 
 st.set_page_config(
     page_title="Cryptanalysis & Encryption Lab",
@@ -76,6 +79,22 @@ with tab_crypto:
         key = st.text_input("Key", key=key_widget)
         st.caption(f"Plain alphabet: {cipher.lang.upper}")
         st.caption("Key: corresponding ciphertext letters in the same order; every letter exactly once.")
+    elif selected_algo == "4. Hill Cipher":
+        cipher = HillCipher(language=lang_code)
+        hill_size = st.selectbox("Matrix / Block Size", [2, 3])
+        key_widget = f"hill_key_{lang_code}_{hill_size}"
+        example = [[3, 3], [2, 5]] if hill_size == 2 else [[6, 24, 1], [13, 16, 10], [20, 17, 15]]
+        if key_widget not in st.session_state:
+            st.session_state[key_widget] = json.dumps(example)
+        if st.button("Generate Random Key"):
+            st.session_state[key_widget] = json.dumps(cipher.generate_key(hill_size))
+        key = st.text_input("Key Matrix (JSON)", key=key_widget)
+        st.caption(f"Alphabet: {cipher.lang.upper} (A=0). Enter rows in a JSON matrix; "
+                   f"its determinant must be coprime to {cipher.lang.alphabet_size}.")
+        hill_padding = st.checkbox("Use reversible padding", value=True)
+        st.caption("Padding appends 1 to block-size uppercase letters and removes them on decryption. "
+                   "Keep the same setting for encryption, decryption and attack. "
+                   "Without padding, the alphabet-letter count must be a multiple of the block size.")
     else:
         placeholder = "Enter integer shift (e.g., 3)..." if selected_algo == "1. Caesar" else "Enter key..."
         key = st.text_input("Key", placeholder=placeholder)
@@ -115,6 +134,26 @@ with tab_crypto:
             if st.button("Decrypt", use_container_width=True):
                 try:
                     st.success(cipher.decrypt(plaintext, key))
+                except ValueError as e:
+                    st.error(str(e))
+    elif selected_algo == "4. Hill Cipher":
+        cipher = HillCipher(language=lang_code)
+        with col1:
+            if st.button("Encrypt", use_container_width=True):
+                try:
+                    matrix = cipher.parse_key(key)
+                    if len(matrix) != hill_size:
+                        raise ValueError("Key matrix must match the selected block size.")
+                    st.success(cipher.encrypt(plaintext, matrix, padding=hill_padding))
+                except ValueError as e:
+                    st.error(str(e))
+        with col2:
+            if st.button("Decrypt", use_container_width=True):
+                try:
+                    matrix = cipher.parse_key(key)
+                    if len(matrix) != hill_size:
+                        raise ValueError("Key matrix must match the selected block size.")
+                    st.success(cipher.decrypt(plaintext, matrix, padding=hill_padding))
                 except ValueError as e:
                     st.error(str(e))
     elif selected_algo == "9. RSA":
@@ -284,6 +323,65 @@ with tab_attack:
                     st.dataframe(result.metadata["frequency_table"], use_container_width=True)
             except ValueError as e:
                 st.error(str(e))
+    elif selected_algo == "4. Hill Cipher":
+        attack_mode = st.radio("Attack Method", ["Known Plaintext", "Ciphertext Only (2x2)"])
+        st.caption(f"Current settings: {hill_size}x{hill_size}, "
+                   f"padding {'enabled' if hill_padding else 'disabled'} (set in Encrypt / Decrypt).")
+        options = {"block_size": hill_size, "padding": hill_padding}
+        if attack_mode == "Known Plaintext":
+            st.info("Known-plaintext attack: provide matching blocks from a message encrypted with the same key. "
+                    "Known plaintext and its ciphertext must start at the same block boundary.")
+            st.caption(f"At least {hill_size * hill_size} known alphabet letters are needed, "
+                       "and the blocks must be linearly independent. Extra complete blocks are also used.")
+            known_plaintext = st.text_area("Known Plaintext")
+            known_ciphertext = st.text_area(
+                "Matching Known Ciphertext (optional)",
+                help="Leave blank if Known Plaintext is a prefix of Ciphertext to Crack. "
+                     "Otherwise paste its matching ciphertext, encrypted with the same key.",
+            )
+            st.caption("Only alphabet letters form blocks; spaces and punctuation do not advance them. "
+                       "An incomplete final known block is ignored. "
+                       "For a simple demo, encrypt HELP (2x2) or BAAABAAAB (3x3) with your key "
+                       "to obtain a known pair.")
+            options.update({"mode": "known_plaintext", "known_plaintext": known_plaintext,
+                            "known_ciphertext": known_ciphertext if known_ciphertext.strip() else target_ciphertext})
+        else:
+            st.info("Uses only Ciphertext to Crack and the selected language/block/padding settings. "
+                    "No plaintext or encryption key is used. Longer natural text with spaces works better.")
+            if hill_size != 2:
+                st.warning("Ciphertext-only search supports 2x2 only. Select block size 2, "
+                           "or use Known Plaintext for a 3x3 key.")
+            options.update({"mode": "ciphertext_only",
+                            "timeout_sec": st.slider("Hill Attack Timeout (seconds)", 1, 60, 10),
+                            "row_candidates": st.slider("Hill Candidate Rows", 16, 128, 64, step=16)})
+            st.caption("A wider row shortlist searches more matrices and takes longer. "
+                       "This is statistical ranking, not guaranteed key recovery or an exhaustive search.")
+        if st.button("Start Attack", type="primary",
+                     disabled=attack_mode != "Known Plaintext" and hill_size != 2):
+            with st.spinner("Analyzing Hill ciphertext..."):
+                result = HillAttacker(lang_code).crack(target_ciphertext, **options)
+            if "error" in result.metadata:
+                st.error(result.metadata["error"])
+            else:
+                st.write("Recovered Key Matrix:" if attack_mode == "Known Plaintext" else "Estimated Key Matrix:")
+                st.code(json.dumps(result.recovered_key), language="json")
+                c1, c2 = st.columns(2)
+                c1.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                if attack_mode == "Known Plaintext":
+                    c2.metric("Known Blocks Used", result.metadata["known_blocks_used"])
+                    st.caption(f"Modulus: {result.metadata['modulus']}. "
+                               f"Unused partial-block letters: {result.metadata['unused_partial_letters']}.")
+                else:
+                    c2.metric("N-gram Score (higher is better)", result.metadata["score"])
+                    st.warning(result.metadata["warning"])
+                    st.caption(f"Scored matrices: {result.metadata['candidates_evaluated']}. "
+                               "Score is not a confidence percentage.")
+                    if result.metadata["timed_out"]:
+                        st.info("Time limit reached; showing the best candidate found so far.")
+                    st.write("Top Candidate Keys:")
+                    st.dataframe([{**row, "key": json.dumps(row["key"])}
+                                  for row in result.metadata["top_candidates"]], use_container_width=True)
+                st.text_area("Recovered Plaintext", result.recovered_plaintext, height=140)
     elif selected_algo == "9. RSA":
         attack_mode = st.radio(
             "Attack Method",
