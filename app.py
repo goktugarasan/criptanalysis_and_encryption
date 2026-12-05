@@ -324,15 +324,17 @@ with tab_attack:
             except ValueError as e:
                 st.error(str(e))
     elif selected_algo == "4. Hill Cipher":
-        attack_mode = st.radio("Attack Method", ["Known Plaintext", "Ciphertext Only (2x2)"])
-        st.caption(f"Current settings: {hill_size}x{hill_size}, "
-                   f"padding {'enabled' if hill_padding else 'disabled'} (set in Encrypt / Decrypt).")
-        options = {"block_size": hill_size, "padding": hill_padding}
+        attack_mode = st.radio("Attack Method", ["Known Plaintext", "Ciphertext Only"])
+        attack_padding = st.checkbox("Ciphertext uses reversible padding", value=True,
+                                     key="hill_attack_padding")
+        st.caption("Matrix size is inferred automatically. Both 2x2 and 3x3 are tried when compatible; "
+                   "the encryption tab's key and matrix-size selection are not used.")
+        options = {"block_size": "auto", "padding": attack_padding}
         if attack_mode == "Known Plaintext":
             st.info("Known-plaintext attack: provide matching blocks from a message encrypted with the same key. "
                     "Known plaintext and its ciphertext must start at the same block boundary.")
-            st.caption(f"At least {hill_size * hill_size} known alphabet letters are needed, "
-                       "and the blocks must be linearly independent. Extra complete blocks are also used.")
+            st.caption("At least 4 known letters are needed for 2x2 and 9 for 3x3. "
+                       "Blocks must be linearly independent; extra complete blocks are also used.")
             known_plaintext = st.text_area("Known Plaintext")
             known_ciphertext = st.text_area(
                 "Matching Known Ciphertext (optional)",
@@ -346,18 +348,14 @@ with tab_attack:
             options.update({"mode": "known_plaintext", "known_plaintext": known_plaintext,
                             "known_ciphertext": known_ciphertext if known_ciphertext.strip() else target_ciphertext})
         else:
-            st.info("Uses only Ciphertext to Crack and the selected language/block/padding settings. "
+            st.info("Uses only Ciphertext to Crack and the selected language/padding/search settings. "
                     "No plaintext or encryption key is used. Longer natural text with spaces works better.")
-            if hill_size != 2:
-                st.warning("Ciphertext-only search supports 2x2 only. Select block size 2, "
-                           "or use Known Plaintext for a 3x3 key.")
             options.update({"mode": "ciphertext_only",
                             "timeout_sec": st.slider("Hill Attack Timeout (seconds)", 1, 60, 10),
                             "row_candidates": st.slider("Hill Candidate Rows", 16, 128, 64, step=16)})
-            st.caption("A wider row shortlist searches more matrices and takes longer. "
+            st.caption("A wider row shortlist searches more matrices and takes longer; 3x3 also uses a pair beam. "
                        "This is statistical ranking, not guaranteed key recovery or an exhaustive search.")
-        if st.button("Start Attack", type="primary",
-                     disabled=attack_mode != "Known Plaintext" and hill_size != 2):
+        if st.button("Start Attack", type="primary"):
             with st.spinner("Analyzing Hill ciphertext..."):
                 result = HillAttacker(lang_code).crack(target_ciphertext, **options)
             if "error" in result.metadata:
@@ -365,22 +363,26 @@ with tab_attack:
             else:
                 st.write("Recovered Key Matrix:" if attack_mode == "Known Plaintext" else "Estimated Key Matrix:")
                 st.code(json.dumps(result.recovered_key), language="json")
-                c1, c2 = st.columns(2)
+                c1, c2, c3 = st.columns(3)
                 c1.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                c3.metric("Estimated Matrix Size", f"{result.metadata['estimated_block_size']}x"
+                          f"{result.metadata['estimated_block_size']}")
                 if attack_mode == "Known Plaintext":
                     c2.metric("Known Blocks Used", result.metadata["known_blocks_used"])
                     st.caption(f"Modulus: {result.metadata['modulus']}. "
                                f"Unused partial-block letters: {result.metadata['unused_partial_letters']}.")
                 else:
                     c2.metric("N-gram Score (higher is better)", result.metadata["score"])
-                    st.warning(result.metadata["warning"])
                     st.caption(f"Scored matrices: {result.metadata['candidates_evaluated']}. "
                                "Score is not a confidence percentage.")
-                    if result.metadata["timed_out"]:
-                        st.info("Time limit reached; showing the best candidate found so far.")
-                    st.write("Top Candidate Keys:")
-                    st.dataframe([{**row, "key": json.dumps(row["key"])}
-                                  for row in result.metadata["top_candidates"]], use_container_width=True)
+                st.warning(result.metadata["warning"])
+                if result.metadata["timed_out"]:
+                    st.info("A size search reached its time limit; showing the best available candidate.")
+                st.write("Ranked Candidate Keys:")
+                st.dataframe([{**row, "key": json.dumps(row["key"])}
+                              for row in result.metadata["top_candidates"]], use_container_width=True)
+                st.write("Matrix Size Attempts:")
+                st.dataframe(result.metadata["size_results"], use_container_width=True)
                 st.text_area("Recovered Plaintext", result.recovered_plaintext, height=140)
     elif selected_algo == "9. RSA":
         attack_mode = st.radio(
