@@ -78,6 +78,8 @@ class RSACipher(BaseCipher):
         """Decrypt a JSON list of integers using private key {'d', 'n'}."""
         d, n = int(key["d"]), int(key["n"])
         blocks: list[int] = json.loads(ciphertext)
+        if not isinstance(blocks, list):
+            raise ValueError("Ciphertext must be a JSON list of integers.")
 
         raw_bytes = bytearray(pow(int(c), d, n) % 256 for c in blocks)
         return raw_bytes.decode("utf-8", errors="replace")

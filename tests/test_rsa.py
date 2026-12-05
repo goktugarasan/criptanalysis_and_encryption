@@ -41,3 +41,14 @@ def test_rsa_pollard_rho_timeout_on_large_key():
     result = attacker.crack(ciphertext, mode="pollard_rho", public_key=pub, timeout_sec=0.05)
     assert result.metadata["timed_out"] is True
     assert result.recovered_key is None
+
+
+def test_rsa_attack_invalid_ciphertext_reports_error():
+    cipher = RSACipher()
+    attacker = RSAAttacker()
+
+    pub, priv = cipher.generate_keypair(bits=24, close_primes=False)
+    result = attacker.crack("not valid json", mode="pollard_rho", public_key=pub, timeout_sec=5.0)
+    assert result.recovered_key == priv["d"]
+    assert result.recovered_plaintext is None
+    assert "error" in result.metadata

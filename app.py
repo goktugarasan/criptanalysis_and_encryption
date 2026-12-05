@@ -114,10 +114,16 @@ with tab_crypto:
         cipher = CaesarCipher(language=lang_code)
         with col1:
             if st.button("Encrypt", use_container_width=True):
-                st.success(cipher.encrypt(plaintext, int(key or 0)))
+                try:
+                    st.success(cipher.encrypt(plaintext, int(key or 0)))
+                except ValueError:
+                    st.error("Key must be an integer (e.g., 3).")
         with col2:
             if st.button("Decrypt", use_container_width=True):
-                st.success(cipher.decrypt(plaintext, int(key or 0)))
+                try:
+                    st.success(cipher.decrypt(plaintext, int(key or 0)))
+                except ValueError:
+                    st.error("Key must be an integer (e.g., 3).")
     elif selected_algo == "2. Vigenère":
         cipher = VigenereCipher(language=lang_code)
         with col1:
@@ -452,7 +458,10 @@ with tab_attack:
                 c3.metric("Byte Coverage (%)", result.metadata["coverage_percent"])
                 st.warning(result.metadata["warning"])
                 if result.metadata["recovered_byte_count"] == 0:
-                    st.info("No useful space-voting evidence found; no target bytes were inferred.")
+                    if result.metadata.get("mode") == "many_time_pad":
+                        st.info("No useful space-voting evidence found; no target bytes were inferred.")
+                    else:
+                        st.info("No target bytes were recovered.")
                 st.text_area("Recovered / Estimated Plaintext", result.recovered_plaintext, height=140)
                 st.write("Partial Keystream (hex; ?? = unknown):")
                 st.code(result.recovered_key, language="text")
@@ -512,26 +521,26 @@ with tab_attack:
             st.caption(f"Target Public Key: p={pub['p']}, g={pub['g']}, h={pub['h']}")
             attacker = ElGamalAttacker()
 
-        if attack_mode.startswith("Baby-Step"):
-            timeout_sec = st.slider("BSGS Timeout (seconds)", min_value=1, max_value=30, value=5)
-            if st.button("Start BSGS Attack", type="primary"):
-                result = attacker.crack(
-                    target_ciphertext,
-                    mode="bsgs",
-                    public_key=pub,
-                    timeout_sec=timeout_sec,
-                )
-                c1, c2, c3 = st.columns(3)
-                c1.metric("Recovered Private Key (x)", str(result.recovered_key or "Timed Out"))
-                c2.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
-                c3.metric("BSGS Steps", f"{result.metadata.get('steps', 0):,}")
+            if attack_mode.startswith("Baby-Step"):
+                timeout_sec = st.slider("BSGS Timeout (seconds)", min_value=1, max_value=30, value=5)
+                if st.button("Start BSGS Attack", type="primary"):
+                    result = attacker.crack(
+                        target_ciphertext,
+                        mode="bsgs",
+                        public_key=pub,
+                        timeout_sec=timeout_sec,
+                    )
+                    c1, c2, c3 = st.columns(3)
+                    c1.metric("Recovered Private Key (x)", str(result.recovered_key or "Timed Out"))
+                    c2.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                    c3.metric("BSGS Steps", f"{result.metadata.get('steps', 0):,}")
 
-                if result.metadata.get("timed_out"):
-                    st.warning(result.metadata["error"])
-                elif result.recovered_plaintext is not None:
-                    st.text_area("Recovered Plaintext", result.recovered_plaintext, height=120)
-                else:
-                    st.error(result.metadata.get("error", "Attack failed."))
+                    if result.metadata.get("timed_out"):
+                        st.warning(result.metadata["error"])
+                    elif result.recovered_plaintext is not None:
+                        st.text_area("Recovered Plaintext", result.recovered_plaintext, height=120)
+                    else:
+                        st.error(result.metadata.get("error", "Attack failed."))
             else:
                 known_pt = st.text_input("Known Plaintext (encrypted with same nonce k)")
                 known_ct = st.text_area("Known Ciphertext (JSON pairs)")

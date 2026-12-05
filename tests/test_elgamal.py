@@ -41,3 +41,26 @@ def test_elgamal_nonce_reuse_crack():
         known_ciphertext=known_ct,
     )
     assert result.recovered_plaintext == secret_msg
+
+
+def test_elgamal_invalid_ciphertexts_report_error():
+    cipher = ElGamalCipher()
+    attacker = ElGamalAttacker()
+
+    pub, priv = cipher.generate_keypair(bits=16)
+
+    bsgs_result = attacker.crack("not json", mode="bsgs", public_key=pub)
+    assert bsgs_result.recovered_key == priv["x"]
+    assert bsgs_result.recovered_plaintext is None
+    assert "error" in bsgs_result.metadata
+
+    nonce_result = attacker.crack(
+        "not json",
+        mode="nonce_reuse",
+        public_key=pub,
+        known_plaintext="abc",
+        known_ciphertext="[[1, 2]]",
+    )
+    assert nonce_result.recovered_key is None
+    assert nonce_result.recovered_plaintext is None
+    assert "error" in nonce_result.metadata

@@ -120,7 +120,24 @@ class RSAAttacker(BaseAttacker):
         phi = (p - 1) * (q - 1)
         d = pow(e, -1, phi)
 
-        plaintext = self.cipher.decrypt(ciphertext, {"d": d, "n": n})
+        try:
+            plaintext = self.cipher.decrypt(ciphertext, {"d": d, "n": n})
+        except (ValueError, TypeError) as exc:
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            return AttackResult(
+                recovered_plaintext=None,
+                recovered_key=d,
+                elapsed_ms=round(elapsed_ms, 3),
+                metadata={
+                    "mode": mode,
+                    "timed_out": False,
+                    "modulus_bits": n.bit_length(),
+                    "p": p,
+                    "q": q,
+                    "steps": steps,
+                    "error": f"Recovered private key d, but ciphertext decryption failed: {exc}",
+                },
+            )
         elapsed_ms = (time.perf_counter() - start) * 1000
 
         return AttackResult(

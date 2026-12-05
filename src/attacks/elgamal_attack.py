@@ -98,7 +98,23 @@ class ElGamalAttacker(BaseAttacker):
             )
 
         recovered_priv = {"p": p, "g": g, "x": recovered_x}
-        plaintext = self.cipher.decrypt(ciphertext, recovered_priv)
+        try:
+            plaintext = self.cipher.decrypt(ciphertext, recovered_priv)
+        except (ValueError, TypeError) as exc:
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            return AttackResult(
+                recovered_plaintext=None,
+                recovered_key=recovered_x,
+                elapsed_ms=round(elapsed_ms, 3),
+                metadata={
+                    "mode": "bsgs",
+                    "timed_out": False,
+                    "prime_bits": p.bit_length(),
+                    "table_size_m": math.isqrt(p - 1) + 1,
+                    "steps": steps,
+                    "error": f"Recovered private key x, but ciphertext decryption failed: {exc}",
+                },
+            )
         elapsed_ms = (time.perf_counter() - start) * 1000
 
         return AttackResult(
@@ -125,43 +141,50 @@ class ElGamalAttacker(BaseAttacker):
         start = time.perf_counter()
         p = int(public_key["p"])
 
-        known_pairs: list[list[int]] = json.loads(known_ciphertext)
-        target_pairs: list[list[int]] = json.loads(target_ciphertext)
-        known_bytes = known_plaintext.encode("utf-8")
+        try:
+            known_pairs: list[list[int]] = json.loads(known_ciphertext)
+            target_pairs: list[list[int]] = json.loads(target_ciphertext)
+            if not isinstance(known_pairs, list) or not isinstance(target_pairs, list):
+                raise ValueError("Ciphertexts must be JSON lists of [c1, c2] pairs.")
+            known_bytes = known_plaintext.encode("utf-8")
 
-        # Map each reused c1 -> recovered shared secret s = c2 * m^(-1) mod p
-        c1_to_secret: dict[int, int] = {}
-        for m_byte, (c1, c2) in zip(known_bytes, known_pairs):
-            if m_byte != 0:
-                s = (int(c2) * pow(m_byte, -1, p)) % p
-                c1_to_secret[int(c1)] = s
+            # Map each reused c1 -> recovered shared secret s = c2 * m^(-1) mod p
+            c1_to_secret: dict[int, int] = {}
+            for m_byte, pair in zip(known_bytes, known_pairs):
+                c1, c2 = pair
+                if m_byte != 0:
+                    s = (int(c2) * pow(m_byte, -1, p)) % p
+                    c1_to_secret[int(c1)] = s
 
-        raw_bytes = bytearray()
-        reused_hits = 0
-        for c1, c2 in target_pairs:
-            c1_int = int(c1)
-            if c1_int not in c1_to_secret:
-                elapsed_ms = (time.perf_counter() - start) * 1000
-                return AttackResult(
-                    recovered_plaintext=None,
-                    recovered_key=None,
-                    elapsed_ms=round(elapsed_ms, 3),
-                    metadata={
-                        "mode": "nonce_reuse",
-                        "error": f"No matching reused c1={c1_int} found in known ciphertext.",
-                    },
-                )
-            s = c1_to_secret[c1_int]
-            m_byte = (int(c2) * pow(s, -1, p)) % p
-            raw_bytes.append(m_byte)
-            reused_hits += 1
+            raw_bytes = bytearray()
+            reused_hits = 0
+            for pair in target_pairs:
+                c1, c2 = pair
+                c1_int = int(c1)
+                if c1_int not in c1_to_secret:
+                    raise ValueError(f"No matching reused c1={c1_int} found in known ciphertext.")
+                s = c1_to_secret[c1_int]
+                m_byte = (int(c2) * pow(s, -1, p)) % p
+                raw_bytes.append(m_byte)
+                reused_hits += 1
+        except (ValueError, TypeError) as exc:
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            return AttackResult(
+                recovered_plaintext=None,
+                recovered_key=None,
+                elapsed_ms=round(elapsed_ms, 3),
+                metadata={
+                    "mode": "nonce_reuse",
+                    "error": f"Invalid nonce-reuse inputs or ciphertext: {exc}",
+                },
+            )
 
         plaintext = raw_bytes.decode("utf-8", errors="replace")
         elapsed_ms = (time.perf_counter() - start) * 1000
 
         return AttackResult(
             recovered_plaintext=plaintext,
-            recovered_key=f"Shared secret s={next(iter(c1_to_secret.values()))}",
+            recovered_key=f"Shared secret s={next(iter(c1_to_secret.values()))}" if c1_to_secret else None,
             elapsed_ms=round(elapsed_ms, 3),
             metadata={
                 "mode": "nonce_reuse",

@@ -97,6 +97,8 @@ class ElGamalCipher(BaseCipher):
         """Decrypt a JSON list of [c1, c2] pairs using private key {'p', 'g', 'x'}."""
         p, x = int(key["p"]), int(key["x"])
         pairs: list[list[int]] = json.loads(ciphertext)
+        if not isinstance(pairs, list):
+            raise ValueError("Ciphertext must be a JSON list of [c1, c2] pairs.")
 
         raw_bytes = bytearray()
         for c1, c2 in pairs:
