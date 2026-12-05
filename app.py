@@ -80,7 +80,6 @@ with tab_crypto:
             st.session_state[key_widget] = cipher.generate_key()
         key = st.text_input("Key", key=key_widget)
         st.caption(f"Plain alphabet: {cipher.lang.upper}")
-        st.caption("Key: corresponding ciphertext letters in the same order; every letter exactly once.")
     elif selected_algo == "4. Hill Cipher":
         cipher = HillCipher(language=lang_code)
         hill_size = st.selectbox("Matrix / Block Size", [2, 3])
@@ -105,8 +104,7 @@ with tab_crypto:
         key = st.text_input("Keystream / Key (hex)", key="xor_key", placeholder="e.g. 001122aabbcc...")
         st.caption(f"UTF-8 input length: {len(plaintext.encode('utf-8'))} bytes. "
                    "Supply at least one key byte per plaintext byte. Key bytes are not cycled. "
-                   "Encryption returns hex; decryption expects hex. Reuse the same key from byte 0 "
-                   "across messages only to demonstrate the keystream-reuse attack.")
+                   "Encryption returns hex; decryption expects hex.")
     else:
         placeholder = "Enter integer shift (e.g., 3)..." if selected_algo == "1. Caesar" else "Enter key..."
         key = st.text_input("Key", placeholder=placeholder)
