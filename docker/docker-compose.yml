@@ -1,0 +1,24 @@
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8501:8501"
+    restart: unless-stopped
+
+  tests:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    profiles: ["verify"]
+    command: ["python", "-m", "pytest", "-v"]
+
+  benchmarks:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    profiles: ["verify"]
+    volumes:
+      - ../benchmarks/results:/app/benchmarks/results
+    command: ["python", "benchmarks/run_benchmarks.py"]

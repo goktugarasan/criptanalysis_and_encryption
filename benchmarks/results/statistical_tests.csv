@@ -1,0 +1,7 @@
+algorithm,language,method_a,method_b,metric,n_pairs,mean_a,mean_b,mean_diff_a_minus_b,std_diff,paired_t_stat,permutation_p_value
+substitution,en,annealing,frequency,accuracy_pct,10,100.0,36.635,63.365,1.8236,109.8795,0.001953
+substitution,tr,annealing,frequency,accuracy_pct,10,100.0,37.098,62.902,2.2353,88.9887,0.001953
+hill_2x2,en,ciphertext_only,known_plaintext,elapsed_ms,10,962.5526,0.9619,961.5907,51.7297,58.7828,0.001953
+hill_3x3,en,ciphertext_only,known_plaintext,elapsed_ms,10,953.0542,1.0168,952.0374,38.6371,77.92,0.001953
+rsa_close_primes,bytes,fermat,pollard_rho,elapsed_ms,10,0.94,503.9669,-503.0269,2.092,-760.36,0.001953
+elgamal,bytes,nonce_reuse,bsgs,elapsed_ms,10,0.1823,0.596,-0.4137,0.2163,-6.047,0.001953

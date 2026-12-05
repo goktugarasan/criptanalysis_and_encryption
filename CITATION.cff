@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+title: "Cryptanalysis & Encryption Lab"
+message: "If you use this software or its benchmark suite, please cite it using the metadata below."
+type: software
+version: "1.0.0"
+date-released: "2026-12-06"
+license: MIT
+repository-code: "https://github.com/goktugarasan/criptanalysis_and_encryption"
+url: "https://github.com/goktugarasan/criptanalysis_and_encryption"
+authors:
+  - family-names: Arasan
+    given-names: Utku Göktuğ
+    affiliation: "Department of Computer Engineering, Gazi University"
+  - family-names: Zeybek
+    given-names: Efe
+    affiliation: "Department of Computer Engineering, Gazi University"
+  - family-names: Güler
+    given-names: Aytuğ
+    affiliation: "Department of Computer Engineering, Gazi University"
+keywords:
+  - cryptanalysis
+  - classical cryptography
+  - modern cryptography
+  - hill cipher
+  - monoalphabetic substitution
+  - stream cipher
+  - rsa
+  - elgamal
+  - streamlit
+preferred-citation:
+  type: book-chapter
+  title: "Cryptanalysis & Encryption Lab: Implementation and Empirical Cryptanalysis of Classical and Modern Ciphers"
+  collection-title: "Hands-On Computer Security"
+  year: 2026
+  authors:
+    - family-names: Arasan
+      given-names: Utku Göktuğ
+      affiliation: "Department of Computer Engineering, Gazi University"
+    - family-names: Zeybek
+      given-names: Efe
+      affiliation: "Department of Computer Engineering, Gazi University"
+    - family-names: Güler
+      given-names: Aytuğ
+      affiliation: "Department of Computer Engineering, Gazi University"
+    - family-names: Sağıroğlu
+      given-names: Şeref
+      affiliation: "Department of Computer Engineering, Gazi University"
+  editors:
+    - family-names: Sağıroğlu
+      given-names: Şeref
+      affiliation: "Department of Computer Engineering, Gazi University"

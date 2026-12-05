@@ -1,0 +1,65 @@
+{
+  "version": "1.0.0",
+  "runs_per_config": 10,
+  "warmup_runs": 1,
+  "base_seed": 2026,
+  "languages": ["en", "tr"],
+  "texts": {
+    "en": "The research team spent the afternoon comparing several methods of protecting information. Every student wrote a short message and passed it to a friend across the room. The messages contained ordinary descriptions of daily life, including plans for the weekend and stories about a recent journey. Although the secret keys were different, each method followed a clear mathematical rule. The students discovered that natural language contains patterns which can help an observer recover a message without knowing its original key. They recorded the results carefully and discussed why longer texts provided more useful evidence.",
+    "tr": "Araştırma grubu öğleden sonra bilgileri korumak için kullanılan farklı yöntemleri karşılaştırdı. Her öğrenci kısa bir mesaj yazdı ve odanın diğer tarafındaki arkadaşına gönderdi. Mesajlarda hafta sonu planları ve yakın zamanda yapılan bir yolculuk gibi günlük yaşamdan konular anlatılıyordu. Gizli anahtarlar farklı olsa da her yöntem belirli bir matematiksel kurala dayanıyordu. Öğrenciler doğal dildeki örüntülerin anahtarı bilmeden bir mesajın çözülmesine yardımcı olabileceğini gördüler. Sonuçları dikkatle kaydettiler ve uzun metinlerin neden daha fazla bilgi sağladığını tartıştılar."
+  },
+  "algorithms": {
+    "caesar": {
+      "languages": ["en", "tr"]
+    },
+    "vigenere": {
+      "languages": ["en", "tr"],
+      "key_lengths": [4, 5, 6, 7, 8],
+      "max_key_length": 16
+    },
+    "substitution": {
+      "languages": ["en", "tr"],
+      "restarts": 6,
+      "iterations": 12000,
+      "timeout_sec": 10.0
+    },
+    "hill": {
+      "languages": ["en", "tr"],
+      "sizes": [2, 3],
+      "padding": true,
+      "row_candidates": 64,
+      "timeout_sec": 10.0
+    },
+    "xor": {
+      "languages": ["en", "tr"],
+      "crib_en": "the final report",
+      "crib_tr": "gizli mesajı",
+      "crib_target_en": "Meet at the library entrance tonight.",
+      "crib_other_en": "Send me the final report tomorrow night.",
+      "crib_target_tr": "Toplantı yarın sabah burada yapılacak.",
+      "crib_other_tr": "Lütfen gizli mesajı hemen göndermeyin.",
+      "mtp_messages_en": [
+        "Attack at dawn near the northern bridge.",
+        "Please send the updated schedule today.",
+        "Verify every checksum before deployment.",
+        "Meeting starts at nine in room twelve.",
+        "Always rotate encryption keys regularly."
+      ],
+      "timeout_sec": 5.0
+    },
+    "rsa": {
+      "standard_bits": 36,
+      "close_primes_bits": 96,
+      "pollard_timeout_sec": 0.5,
+      "fermat_timeout_sec": 5.0,
+      "plaintext": "RSA benchmark test message 2026"
+    },
+    "elgamal": {
+      "bsgs_bits": 20,
+      "nonce_reuse_bits": 64,
+      "timeout_sec": 5.0,
+      "known_plaintext": "Header message for nonce reuse",
+      "target_plaintext": "Secret payload 2026!"
+    }
+  }
+}
