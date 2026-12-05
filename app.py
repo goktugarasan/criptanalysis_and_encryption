@@ -17,6 +17,8 @@ from ciphers.substitution import SubstitutionCipher
 from attacks.substitution_attack import SubstitutionAttacker
 from ciphers.hill import HillCipher
 from attacks.hill_attack import HillAttacker
+from ciphers.xor import XORCipher
+from attacks.xor_attack import XORAttacker
 
 st.set_page_config(
     page_title="Cryptanalysis & Encryption Lab",
@@ -95,6 +97,16 @@ with tab_crypto:
         st.caption("Padding appends 1 to block-size uppercase letters and removes them on decryption. "
                    "Keep the same setting for encryption, decryption and attack. "
                    "Without padding, the alphabet-letter count must be a multiple of the block size.")
+    elif selected_algo == "6. XOR / Stream Cipher":
+        stream_length = st.number_input("Keystream Length (bytes)", min_value=1,
+                                        value=max(32, len(plaintext.encode("utf-8"))), step=1)
+        if st.button("Generate Random Key"):
+            st.session_state["xor_key"] = XORCipher.generate_key(int(stream_length))
+        key = st.text_input("Keystream / Key (hex)", key="xor_key", placeholder="e.g. 001122aabbcc...")
+        st.caption(f"UTF-8 input length: {len(plaintext.encode('utf-8'))} bytes. "
+                   "Supply at least one key byte per plaintext byte. Key bytes are not cycled. "
+                   "Encryption returns hex; decryption expects hex. Reuse the same key from byte 0 "
+                   "across messages only to demonstrate the keystream-reuse attack.")
     else:
         placeholder = "Enter integer shift (e.g., 3)..." if selected_algo == "1. Caesar" else "Enter key..."
         key = st.text_input("Key", placeholder=placeholder)
@@ -154,6 +166,20 @@ with tab_crypto:
                     if len(matrix) != hill_size:
                         raise ValueError("Key matrix must match the selected block size.")
                     st.success(cipher.decrypt(plaintext, matrix, padding=hill_padding))
+                except ValueError as e:
+                    st.error(str(e))
+    elif selected_algo == "6. XOR / Stream Cipher":
+        cipher = XORCipher()
+        with col1:
+            if st.button("Encrypt", use_container_width=True):
+                try:
+                    st.code(cipher.encrypt(plaintext, key), language="text")
+                except ValueError as e:
+                    st.error(str(e))
+        with col2:
+            if st.button("Decrypt", use_container_width=True):
+                try:
+                    st.success(cipher.decrypt(plaintext, key))
                 except ValueError as e:
                     st.error(str(e))
     elif selected_algo == "9. RSA":
@@ -384,6 +410,64 @@ with tab_attack:
                 st.write("Matrix Size Attempts:")
                 st.dataframe(result.metadata["size_results"], use_container_width=True)
                 st.text_area("Recovered Plaintext", result.recovered_plaintext, height=140)
+    elif selected_algo == "6. XOR / Stream Cipher":
+        attack_mode = st.radio("Attack Method", ["Crib Dragging", "Known Plaintext", "Many-Time Pad (Space Voting)"])
+        st.info("Attacks assume ciphertexts were encrypted with the same keystream starting at byte 0. "
+                "C1 XOR C2 = P1 XOR P2. The encryption tab's key is not used.")
+        options = {}
+        if attack_mode == "Many-Time Pad (Space Voting)":
+            additional = st.text_area("Additional Ciphertexts (hex, one message per line)")
+            st.caption("Provide at least two additional messages. Space voting is an ASCII heuristic; "
+                       "it can leave gaps or guess incorrectly, especially in UTF-8 text.")
+            options.update({"mode": "many_time_pad", "ciphertexts": [line.strip() for line in additional.splitlines() if line.strip()]})
+        else:
+            other = st.text_area("Other Ciphertext (hex)")
+            options["other_ciphertext"] = other
+            if attack_mode == "Known Plaintext":
+                options.update({"mode": "known_plaintext",
+                                "known_plaintext": st.text_area("Known Text from Other Message"),
+                                "offset": int(st.number_input("Known Text Byte Offset", min_value=0, value=0, step=1))})
+                st.caption("Only keystream bytes covered by the known text are derived. "
+                           "A shorter known message cannot reveal the rest of a longer target.")
+            else:
+                options["mode"] = "crib_dragging"
+                options["crib"] = st.text_input("Crib / Guessed Text (other message)", placeholder="e.g. the meeting")
+                language = st.selectbox("Scoring Language", ["English", "Turkish"])
+                options["language"] = "en" if language == "English" else "tr"
+                scan = st.checkbox("Scan All Byte Positions", value=True)
+                offset = int(st.number_input("Crib Byte Offset", min_value=0, value=0, step=1, disabled=scan))
+                options["offset"] = None if scan else offset
+                options["timeout_sec"] = st.slider("XOR Attack Timeout (seconds)", 1, 30, 5)
+                st.caption("The crib is a hypothesis about the OTHER plaintext. Positions are byte offsets, "
+                           "not character indices; Turkish letters and emoji can occupy multiple bytes. "
+                           "Candidates are ranked using existing English/Turkish n-gram models.")
+        if st.button("Start Attack", type="primary"):
+            with st.spinner("Analyzing keystream reuse..."):
+                result = XORAttacker().crack(target_ciphertext, **options)
+            if "error" in result.metadata:
+                st.error(result.metadata["error"])
+            else:
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                c2.metric("Recovered / Hypothesized Bytes", f"{result.metadata['recovered_byte_count']} / "
+                          f"{result.metadata['target_byte_count']}")
+                c3.metric("Byte Coverage (%)", result.metadata["coverage_percent"])
+                st.warning(result.metadata["warning"])
+                if result.metadata["recovered_byte_count"] == 0:
+                    st.info("No useful space-voting evidence found; no target bytes were inferred.")
+                st.text_area("Recovered / Estimated Plaintext", result.recovered_plaintext, height=140)
+                st.write("Partial Keystream (hex; ?? = unknown):")
+                st.code(result.recovered_key, language="text")
+                st.write("Recovered Target Bytes (hex; ?? = unknown):")
+                st.code(result.metadata["recovered_hex"], language="text")
+                if "pair_xor_hex" in result.metadata:
+                    with st.expander("Ciphertext XOR (equals plaintext XOR under reuse)"):
+                        st.code(result.metadata["pair_xor_hex"], language="text")
+                if "top_candidates" in result.metadata:
+                    st.write("Crib Position Candidates (offsets in bytes):")
+                    st.dataframe(result.metadata["top_candidates"], use_container_width=True)
+                if result.metadata["timed_out"]:
+                    st.info("Time limit reached; showing the best evaluated crib position so far.")
     elif selected_algo == "9. RSA":
         attack_mode = st.radio(
             "Attack Method",

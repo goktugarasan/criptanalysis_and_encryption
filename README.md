@@ -2,8 +2,8 @@
 
 Implementation and cryptanalysis of 10 classical and modern cryptographic algorithms from scratch in Python, with an interactive Streamlit UI.
 
-Currently implemented: Caesar, Vigenère, Monoalphabetic Substitution, Hill Cipher, RSA and ElGamal.
-The other four algorithms in the menu are placeholders.
+Currently implemented: Caesar, Vigenère, Monoalphabetic Substitution, Hill Cipher, XOR / Stream Cipher, RSA and ElGamal.
+The other three algorithms in the menu are placeholders.
 
 ## Monoalphabetic Substitution
 
@@ -168,6 +168,74 @@ reported explicitly, and equal-score keys/sizes trigger uncertainty messages.
 Implementation follows the existing layout: `src/ciphers/hill.py`,
 `src/attacks/hill_attack.py`, `tests/test_hill.py`, and integration in `app.py`.
 No extra folders or dependencies are required.
+
+## XOR / Stream Cipher
+
+Select **6. XOR / Stream Cipher**. The implementation applies `C[i] = P[i] XOR S[i]`
+directly to UTF-8 bytes using a supplied finite keystream (one-time-pad-style XOR).
+The key is hex, e.g. `001122aabbcc`, or raw `bytes` through the Python API.
+It must cover every plaintext byte; key bytes are **not automatically repeated**.
+This module demonstrates raw keystream XOR and reuse, rather than deriving a
+long stream from a short password. **Generate Random Key** uses the selected
+byte length and Python's `secrets`; the default length covers the current input.
+Every encryption starts at byte zero. Ciphertext is hex, not alphabetic text or
+JSON. Decryption validates hex and decodes UTF-8 strictly. For arbitrary binary
+messages, use `encrypt(bytes, key)` and `decrypt_bytes(ciphertext, key)`.
+Numbers, punctuation, Turkish characters, emoji and whitespace need no alphabet
+conversion. Wrong-key output is not authenticated; even valid UTF-8 does not
+prove the key or message correct.
+
+The cryptanalysis tab targets **the same keystream reused from the same byte
+position** across messages: `C1 XOR C2 = P1 XOR P2` over their overlapping bytes.
+It does not read the Encrypt / Decrypt key or plaintext, and offers three modes:
+
+- **Crib Dragging:** Supply the target ciphertext, **Other Ciphertext**, and a
+  guessed word/phrase from the **other** plaintext. Scan all byte offsets or set
+  a specific offset. Each guess derives a keystream fragment and the corresponding
+  target fragment. Existing English/Turkish trigram/quadgram models rank readable
+  candidates; valid UTF-8 interiors are scored even when a fragment cuts a
+  multibyte character at its boundary. The scoring language is selected in this tab. The 1–30 second
+  timeout defaults to 5 seconds. Best evaluated candidates remain available on
+  timeout. Top-ranked guesses can be wrong, and short fragments are ambiguous.
+- **Known Plaintext:** Supply the other ciphertext, matching known text and its
+  byte offset. Correct known text gives exact keystream bytes at those positions,
+  conditional on genuine reuse. Only overlapping target positions are recovered;
+  a shorter known message does not reveal the remaining target bytes.
+- **Many-Time Pad (Space Voting):** Supply at least two additional distinct
+  ciphertexts, one hex message per line. Pairwise XOR values resembling ASCII
+  letters vote for potential spaces. Supported, non-tied key-byte proposals are
+  propagated to the target. This is a partial ASCII heuristic: UTF-8 messages
+  are accepted, but many bytes may remain unknown or be guessed incorrectly.
+  Duplicate ciphertexts are rejected as independent voting evidence.
+
+Offsets, lengths and coverage are in **bytes**, not Unicode characters. Partial
+plaintext shows `·` for each unknown byte, and incomplete UTF-8 fragments are
+escaped instead of inventing missing characters. Diagnostic hex uses `??` for
+unknown bytes. The byte mask records which positions were derived/hypothesized,
+not whether guesses are true. A partial keystream containing `??` cannot be used
+as a complete decryption key. **Coverage is not accuracy or confidence**. Without
+actual reuse the known-text calculation can produce incorrect output; reuse
+cannot be established from a guess alone. XOR supplies no integrity check.
+
+For a demo, choose a key long enough for both messages, encrypt them separately
+with the **same** hex key, and paste one ciphertext as target and the other as
+reference. Known Plaintext demonstrates exact recovery where known bytes overlap;
+Crib Dragging demonstrates guessed positions. For space voting use at least three
+messages with varied word/space positions. The ordinary one-time-keystream case
+uses a fresh random keystream for every message.
+
+Example checks: the tested English and Turkish crib examples ranked the correct
+position first among 19 and 29 byte offsets respectively. In a separate six-message
+English example, space voting inferred 32 of 55 target bytes and 31 of those 32
+were correct. This illustrates partial recovery and a false guess, not guaranteed
+whole-message decryption or a confidence measure.
+
+Files follow the existing layout: `src/ciphers/xor.py`, `src/attacks/xor_attack.py`,
+`tests/test_xor.py`, and the XOR sections of `app.py`. No new folders, dependencies
+or model data are introduced. Tests cover UTF-8/binary round trips, a fixed XOR
+vector, key/hex validation, byte offsets, exact/partial known-text recovery, crib
+positions and ranking, space voting/no-evidence cases, invalid assumptions and
+attack independence from encryption/key generation.
 
 ## Setup
 
