@@ -12,6 +12,8 @@ from attacks.rsa_attack import RSAAttacker
 from ciphers.rsa import RSACipher
 from attacks.elgamal_attack import ElGamalAttacker
 from ciphers.elgamal import ElGamalCipher
+from ciphers.substitution import SubstitutionCipher
+from attacks.substitution_attack import SubstitutionAttacker
 
 st.set_page_config(
     page_title="Cryptanalysis & Encryption Lab",
@@ -66,6 +68,14 @@ with tab_crypto:
         key = ""
     elif selected_algo == "9. RSA":
         key = ""
+    elif selected_algo == "3. Monoalphabetic Substitution":
+        cipher = SubstitutionCipher(language=lang_code)
+        key_widget = f"substitution_key_{lang_code}"
+        if st.button("Generate Random Key"):
+            st.session_state[key_widget] = cipher.generate_key()
+        key = st.text_input("Key", key=key_widget)
+        st.caption(f"Plain alphabet: {cipher.lang.upper}")
+        st.caption("Key: corresponding ciphertext letters in the same order; every letter exactly once.")
     else:
         placeholder = "Enter integer shift (e.g., 3)..." if selected_algo == "1. Caesar" else "Enter key..."
         key = st.text_input("Key", placeholder=placeholder)
@@ -81,6 +91,20 @@ with tab_crypto:
                 st.success(cipher.decrypt(plaintext, int(key or 0)))
     elif selected_algo == "2. Vigenère":
         cipher = VigenereCipher(language=lang_code)
+        with col1:
+            if st.button("Encrypt", use_container_width=True):
+                try:
+                    st.success(cipher.encrypt(plaintext, key))
+                except ValueError as e:
+                    st.error(str(e))
+        with col2:
+            if st.button("Decrypt", use_container_width=True):
+                try:
+                    st.success(cipher.decrypt(plaintext, key))
+                except ValueError as e:
+                    st.error(str(e))
+    elif selected_algo == "3. Monoalphabetic Substitution":
+        cipher = SubstitutionCipher(language=lang_code)
         with col1:
             if st.button("Encrypt", use_container_width=True):
                 try:
@@ -210,6 +234,56 @@ with tab_attack:
 
             st.write("Top Candidate Keys:")
             st.dataframe(result.metadata.get("top_candidates", []), use_container_width=True)
+    elif selected_algo == "3. Monoalphabetic Substitution":
+        attack_mode = st.radio("Attack Method", ["N-gram Search", "Frequency Analysis", "Known Plaintext"])
+        mode = {"N-gram Search": "annealing", "Frequency Analysis": "frequency",
+                "Known Plaintext": "known_plaintext"}[attack_mode]
+        timeout_sec, restarts = 10, 12
+        if mode == "annealing":
+            st.info("Search improves a frequency-based starting key using English/Turkish "
+                    "3/4-letter patterns and word boundaries. Recovery is not guaranteed.")
+            timeout_sec = st.slider("Search Time Limit (seconds)", 1, 60, 10)
+            restarts = st.slider("Search Restarts", 1, 50, 12)
+            st.caption("A higher limit allows more search; the search may finish before the time limit. "
+                       "Several hundred letters with preserved word boundaries usually work better.")
+        elif mode == "frequency":
+            st.info("Frequency analysis alone is a rough estimate. Use N-gram Search for stronger recovery.")
+        known_plaintext = ""
+        if attack_mode == "Known Plaintext":
+            known_plaintext = st.text_area("Known Plaintext (aligned with entire ciphertext)")
+            st.caption("Provide the corresponding complete plaintext, including punctuation. "
+                       "Letters absent from it remain ambiguous in the recovered key.")
+        if st.button("Start Attack", type="primary"):
+            try:
+                with st.spinner("Analyzing substitution ciphertext..."):
+                    result = SubstitutionAttacker(lang_code).crack(
+                        target_ciphertext, mode=mode, known_plaintext=known_plaintext,
+                        timeout_sec=timeout_sec, restarts=restarts,
+                    )
+                if "error" in result.metadata:
+                    st.error(result.metadata["error"])
+                else:
+                    st.caption(f"Plain alphabet: {SubstitutionCipher(lang_code).lang.upper}")
+                    st.write("Recovered / Estimated Key:")
+                    st.code(result.recovered_key)
+                    st.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                    st.metric("Confirmed Letter Mappings", result.metadata["confirmed_mappings"])
+                    st.warning(result.metadata["warning"])
+                    if mode == "annealing":
+                        st.metric("N-gram Score (higher is better)", result.metadata["score"])
+                        st.caption(f"Completed restarts: {result.metadata['restarts_completed']} / "
+                                   f"{result.metadata['restarts_requested']}. "
+                                   "Score is a language-model score, not a confidence percentage.")
+                        if result.metadata["timed_out"]:
+                            st.info("Time limit reached; showing the best candidate found so far.")
+                        if len(SubstitutionCipher(lang_code).lang.normalize_letters(target_ciphertext)) < 100:
+                            st.warning("Short ciphertext: many plausible keys may fit this input.")
+                        st.write("Top Candidate Keys:")
+                        st.dataframe(result.metadata["top_candidates"], use_container_width=True)
+                    st.text_area("Recovered / Estimated Plaintext", result.recovered_plaintext, height=140)
+                    st.dataframe(result.metadata["frequency_table"], use_container_width=True)
+            except ValueError as e:
+                st.error(str(e))
     elif selected_algo == "9. RSA":
         attack_mode = st.radio(
             "Attack Method",
