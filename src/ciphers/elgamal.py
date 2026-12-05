@@ -1,6 +1,5 @@
 import json
 import random
-from typing import Any
 
 from core.base_cipher import BaseCipher
 

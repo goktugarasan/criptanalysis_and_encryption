@@ -19,10 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from attacks.caesar_attack import CaesarAttacker
 from attacks.elgamal_attack import ElGamalAttacker
@@ -39,6 +36,8 @@ from ciphers.substitution import SubstitutionCipher
 from ciphers.vigenere import VigenereCipher
 from ciphers.xor import XORCipher
 from core.languages import get_language
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _letter_accuracy(expected: str, actual: str | None, language: str) -> float:
