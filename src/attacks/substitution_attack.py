@@ -138,7 +138,7 @@ class SubstitutionAttacker(BaseAttacker):
         if mode not in ("annealing", "frequency", "known_plaintext"):
             raise ValueError("Use 'annealing', 'frequency' or 'known_plaintext' attack mode.")
         if mode == "annealing":
-            timeout = float(kwargs.get("timeout_sec", 10.0))
+            timeout = float(kwargs.get("timeout_sec", 30.0))
             restarts = kwargs.get("restarts", 12)
             iterations = kwargs.get("iterations", 12000)
             if not math.isfinite(timeout) or not 0 < timeout <= 120:

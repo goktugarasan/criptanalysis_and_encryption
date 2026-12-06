@@ -15,7 +15,7 @@ class RSAAttacker(BaseAttacker):
         self.cipher = RSACipher()
 
     @staticmethod
-    def _pollard_rho(n: int, timeout_sec: float = 5.0) -> tuple[int | None, int, bool]:
+    def _pollard_rho(n: int, timeout_sec: float = 30.0) -> tuple[int | None, int, bool]:
         """Find a non-trivial factor of n using Pollard's Rho. Returns (factor, steps, timed_out)."""
         if n % 2 == 0:
             return 2, 1, False
@@ -44,7 +44,7 @@ class RSAAttacker(BaseAttacker):
         return None, steps, False
 
     @staticmethod
-    def _fermat_factor(n: int, timeout_sec: float = 5.0) -> tuple[int | None, int, bool]:
+    def _fermat_factor(n: int, timeout_sec: float = 30.0) -> tuple[int | None, int, bool]:
         """Factor n = p * q quickly when p and q are close. Returns (factor, steps, timed_out)."""
         if n % 2 == 0:
             return 2, 1, False
@@ -71,7 +71,7 @@ class RSAAttacker(BaseAttacker):
     def crack(self, ciphertext: str, **kwargs: Any) -> AttackResult:
         mode = kwargs.get("mode", "pollard_rho")
         public_key = kwargs["public_key"]
-        timeout_sec = float(kwargs.get("timeout_sec", 5.0))
+        timeout_sec = float(kwargs.get("timeout_sec", 30.0))
 
         e, n = int(public_key["e"]), int(public_key["n"])
         start = time.perf_counter()

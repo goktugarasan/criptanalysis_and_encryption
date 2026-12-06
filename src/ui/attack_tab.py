@@ -90,7 +90,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
             "Frequency Analysis": "frequency",
             "Known Plaintext": "known_plaintext",
         }[attack_mode]
-        timeout_sec, restarts = 10, 12
+        timeout_sec, restarts = 30, 12
         known_plaintext = ""
 
         if mode == "annealing":
@@ -98,7 +98,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
                 "Refines a frequency-based starting key using offline 3/4-gram patterns and word "
                 "boundaries. Encryption-tab keys are not used."
             )
-            timeout_sec = st.slider("Time Limit (seconds)", 1, 60, 10)
+            timeout_sec = st.slider("Time Limit (seconds)", 1, 60, 30)
             restarts = st.slider("Search Restarts", 1, 50, 12)
             st.caption(
                 "Longer texts with preserved word boundaries improve recovery; "
@@ -199,7 +199,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
             )
             options.update({
                 "mode": "ciphertext_only",
-                "timeout_sec": st.slider("Time Limit (seconds)", 1, 60, 10),
+                "timeout_sec": st.slider("Time Limit (seconds)", 1, 60, 30),
                 "row_candidates": st.slider("Candidate Rows per Position", 16, 128, 64, step=16),
             })
             st.caption(
@@ -252,7 +252,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
             "Encryption-tab keys are not used."
         )
         max_key_length = st.slider("Max Key Length to Search", 2, 12, 8)
-        timeout_sec = st.slider("Time Limit (seconds)", 1, 30, 5)
+        timeout_sec = st.slider("Time Limit (seconds)", 1, 60, 30)
         if st.button("Start Attack", type="primary"):
             with st.spinner("Running columnar transposition cryptanalysis..."):
                 result = ColumnarTranspositionAttacker(lang_code).crack(
@@ -266,6 +266,10 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
                 c1.metric("Estimated Key", result.recovered_key)
                 c2.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
                 c3.metric("N-gram Score (higher is better)", result.metadata["score"])
+                st.caption(
+                    "Canonical key equivalent (A, B, C, ...): any keyword with the same alphabetical "
+                    "letter order decrypts identically."
+                )
                 render_attack_advisories(result)
                 render_recovered_plaintext(result.recovered_plaintext)
                 st.write("Top Candidate Keys:")
@@ -310,20 +314,21 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
                     "Crib / Guessed Text (other message)",
                     placeholder="e.g. the meeting",
                 )
-                language = st.selectbox("Scoring Language", ["English", "Turkish"])
-                options["language"] = "en" if language == "English" else "tr"
+                options["language"] = lang_code
                 scan = st.checkbox("Scan All Byte Positions", value=True)
                 offset = int(st.number_input("Crib Byte Offset", min_value=0, value=0, step=1, disabled=scan))
                 options["offset"] = None if scan else offset
-                options["timeout_sec"] = st.slider("Time Limit (seconds)", 1, 30, 5)
+                options["timeout_sec"] = st.slider("Time Limit (seconds)", 1, 60, 30)
+                lang_name = "English" if lang_code == "en" else "Turkish"
                 st.caption(
                     "Positions are byte offsets (not character indices; non-ASCII UTF-8 characters occupy "
-                    "multiple bytes). Candidates are ranked with the offline n-gram models."
+                    f"multiple bytes). Candidates are ranked with the offline {lang_name} n-gram model "
+                    "(configured via Language in the sidebar)."
                 )
 
         if st.button("Start Attack", type="primary"):
             with st.spinner("Running XOR keystream-reuse analysis..."):
-                result = XORAttacker().crack(target_ciphertext, **options)
+                result = XORAttacker(lang_code).crack(target_ciphertext, **options)
 
             if not render_attack_error(result):
                 c1, c2, c3 = st.columns(3)
@@ -360,7 +365,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
         )
         known_plaintext = st.text_area("Known Plaintext")
         known_ciphertext = st.text_area("Matching Known Ciphertext (hex)")
-        timeout_sec = st.slider("Time Limit (seconds)", 1, 60, 10)
+        timeout_sec = st.slider("Time Limit (seconds)", 1, 60, 30)
         if st.button("Start Attack", type="primary"):
             with st.spinner("Running 2DES Meet-in-the-Middle attack..."):
                 result = TwoDESAttacker().crack(
@@ -400,7 +405,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
                 "the attacker receives only valid/invalid padding booleans."
             )
             options["oracle"] = make_aes_padding_oracle(active_key)
-            options["timeout_sec"] = st.slider("Time Limit (seconds)", 1, 60, 10)
+            options["timeout_sec"] = st.slider("Time Limit (seconds)", 1, 60, 30)
         else:
             options["mode"] = "iv_reuse"
             st.info(
@@ -455,7 +460,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
         )
         pub = st.session_state["rsa_pub"]
         st.caption(f"Target Public Key: e={pub['e']}, n={pub['n']} ({pub['n'].bit_length()}-bit)")
-        timeout_sec = st.slider("Time Limit (seconds)", 1, 30, 5)
+        timeout_sec = st.slider("Time Limit (seconds)", 1, 60, 30)
         mode_key = "pollard_rho" if attack_mode.startswith("Pollard") else "fermat"
 
         if st.button("Start Attack", type="primary"):
@@ -495,7 +500,7 @@ def render_attack_tab(selected_algo: str, lang_code: str, two_des_key_bits: int)
         st.caption(f"Target Public Key: p={pub['p']}, g={pub['g']}, h={pub['h']}")
 
         if attack_mode.startswith("Baby-Step"):
-            timeout_sec = st.slider("Time Limit (seconds)", 1, 30, 5)
+            timeout_sec = st.slider("Time Limit (seconds)", 1, 60, 30)
             if st.button("Start Attack", type="primary"):
                 with st.spinner("Running ElGamal BSGS attack..."):
                     result = ElGamalAttacker().crack(

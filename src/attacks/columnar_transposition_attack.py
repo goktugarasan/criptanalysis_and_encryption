@@ -51,7 +51,7 @@ class ColumnarTranspositionAttacker(BaseAttacker):
 
         try:
             max_width = int(kwargs.get("max_key_length", 12))
-            timeout_sec = float(kwargs.get("timeout_sec", 5.0))
+            timeout_sec = float(kwargs.get("timeout_sec", 30.0))
             restarts = int(kwargs.get("restarts", 3))
             iterations = int(kwargs.get("iterations", 1200))
         except (TypeError, ValueError):
@@ -142,7 +142,12 @@ class ColumnarTranspositionAttacker(BaseAttacker):
             "candidates_evaluated": evaluations,
             "widths_searched": searched_widths,
             "timed_out": timed_out,
-            "warning": "Ciphertext-only n-gram search is an estimate; short or unusual text may rank the wrong key.",
+            "warning": (
+                "Ciphertext-only n-gram search is an estimate; short or unusual text may rank the wrong key. "
+                "Any keyword with the same relative alphabetical letter order produces the same column "
+                "permutation, so the estimated key is a canonical equivalent (A, B, C, ...) rather than "
+                "necessarily the original keyword."
+            ),
             "top_candidates": [
                 {key: value for key, value in candidate.items() if key != "raw_score"}
                 for candidate in ranked[:5]

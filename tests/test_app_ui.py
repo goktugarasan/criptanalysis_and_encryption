@@ -137,3 +137,16 @@ def test_elgamal_ui_attack_mode_switching_and_nonce_reuse():
 
     assert not app.exception
     assert next(t for t in app.text_area if t.label == "Recovered Plaintext").value == secret_msg
+
+
+def test_xor_sidebar_language_and_default_30s_timeouts():
+    app = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    app.sidebar.selectbox[0].select("6. XOR / Stream Cipher").run()
+    assert not app.exception
+    assert len(app.sidebar.selectbox) == 2
+    assert app.sidebar.selectbox[1].label == "Language:"
+    assert not any(s.label == "Scoring Language" for s in app.selectbox)
+    assert next(s for s in app.slider if s.label == "Time Limit (seconds)").value == 30
+
+    app.sidebar.selectbox[0].select("5. Columnar Transposition").run()
+    assert next(s for s in app.slider if s.label == "Time Limit (seconds)").value == 30

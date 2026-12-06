@@ -6,7 +6,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from ui.attack_tab import render_attack_tab
-from ui.components import ALGORITHMS, CLASSICAL_ALGORITHMS, LANGUAGE_OPTIONS
+from ui.components import ALGORITHMS, LANGUAGE_ALGORITHMS, LANGUAGE_OPTIONS
 from ui.crypto_tab import render_crypto_tab
 
 st.set_page_config(
@@ -20,14 +20,14 @@ st.title("🔐 Cryptanalysis & Encryption Lab")
 st.sidebar.header("Settings")
 selected_algo = st.sidebar.selectbox("Algorithm:", ALGORITHMS)
 
-if selected_algo in CLASSICAL_ALGORITHMS:
+if selected_algo in LANGUAGE_ALGORITHMS:
     selected_lang_label = st.sidebar.selectbox(
-        "Language (Classical Ciphers):",
+        "Language:",
         list(LANGUAGE_OPTIONS.keys()),
     )
     lang_code = LANGUAGE_OPTIONS[selected_lang_label]
 else:
-    lang_code = "en"  # Unused by modern byte-level algorithms
+    lang_code = "en"  # Unused by modern block/asymmetric algorithms
 
 two_des_key_bits = st.session_state.get("two_des_key_bits", 8)
 

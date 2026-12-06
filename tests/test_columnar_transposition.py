@@ -59,6 +59,7 @@ def test_columnar_transposition_attack_returns_ranked_candidates():
     assert result.metadata["top_candidates"][0]["width"] == 5
     assert result.metadata["candidates_evaluated"] > 0
     assert result.metadata["timed_out"] is False
+    assert "canonical equivalent" in result.metadata["warning"].lower()
 
 
 def test_columnar_transposition_attack_reports_short_text():

@@ -62,7 +62,7 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
 - `metadata`: `language`, `expected_ioc`, `bic_score`, `chi_squared`, `kasiski_top_factors`, `ioc_table`, `top_candidates`.
 
 ### `SubstitutionAttacker(language="en")` (`attacks.substitution_attack`)
-- `crack(ciphertext, mode="annealing", known_plaintext="", timeout_sec=10.0, restarts=12, iterations=12000, seed=None)`
+- `crack(ciphertext, mode="annealing", known_plaintext="", timeout_sec=30.0, restarts=12, iterations=12000, seed=None)`
   - `mode="annealing"`: multi-start simulated annealing + hill climbing with n-gram model.
   - `mode="frequency"`: single-letter frequency baseline.
   - `mode="known_plaintext"`: derives bijection from aligned `known_plaintext`.
@@ -71,16 +71,16 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
 ### `HillAttacker(language="en")` (`attacks.hill_attack`)
 - `crack(ciphertext, mode="known_plaintext", block_size="auto", padding=True, ...)`
   - `mode="known_plaintext"`: requires `known_plaintext` (and optional `known_ciphertext`, defaulting to `ciphertext`). Uses modular elimination mod 29 (`tr`) or CRT over $\mathbb{F}_2$ and $\mathbb{F}_{13}$ (`en`).
-  - `mode="ciphertext_only"`: options `timeout_sec=10.0`, `row_candidates=64`, `block_size="auto" | 2 | 3`, `padding=True`.
+  - `mode="ciphertext_only"`: options `timeout_sec=30.0`, `row_candidates=64`, `block_size="auto" | 2 | 3`, `padding=True`.
 - `metadata`: `estimated_block_size`, `attempted_sizes`, `compatible_sizes`, `size_results`, `top_candidates`, `score`, `candidates_evaluated`, `timed_out`, `warning` (or `known_blocks_used`, `modulus`, `unused_partial_letters` for known plaintext).
 
 ### `ColumnarTranspositionAttacker(language="en")` (`attacks.columnar_transposition_attack`)
-- `crack(ciphertext, max_key_length=12, timeout_sec=5.0, ...)`: ciphertext-only search over key widths and column orders.
+- `crack(ciphertext, max_key_length=12, timeout_sec=30.0, ...)`: ciphertext-only search over key widths and column orders.
 - `metadata`: `widths_searched`, `candidates_evaluated`, `score`, `timed_out`, `warning`, and ranked `top_candidates`.
 
 ### `XORAttacker(language="en")` (`attacks.xor_attack`)
 - `crack(ciphertext, mode="crib_dragging", ...)`
-  - `mode="crib_dragging"`: `other_ciphertext`, `crib`, `offset=None`, `timeout_sec=5.0`, `max_candidates=10`, `language="en"|"tr"`.
+  - `mode="crib_dragging"`: `other_ciphertext`, `crib`, `offset=None`, `timeout_sec=30.0`, `max_candidates=10`, `language="en"|"tr"`.
   - `mode="known_plaintext"`: `other_ciphertext`, `known_plaintext`, `offset=0`.
   - `mode="many_time_pad"`: `ciphertexts=[...]` (at least 2 additional distinct ciphertexts).
 - `recovered_key` uses `??` for unknown keystream bytes; `recovered_plaintext` uses `·` for unknown bytes.
@@ -88,18 +88,18 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
 
 ### `AESAttacker()` (`attacks.aes_attack`)
 - `crack(ciphertext, mode="padding_oracle", ...)`
-  - `mode="padding_oracle"`: requires `oracle(candidate_bytes) -> bool` and optional `timeout_sec=10.0`; recovers CBC plaintext byte-by-byte.
+  - `mode="padding_oracle"`: requires `oracle(candidate_bytes) -> bool` and optional `timeout_sec=30.0`; recovers CBC plaintext byte-by-byte.
   - `mode="iv_reuse"`: `other_ciphertext`, optional `known_plaintext`; detects `iv_reused` and `shared_prefix_blocks` and recovers matching leading plaintext blocks.
 
 ### `RSAAttacker()` (`attacks.rsa_attack`)
-- `crack(ciphertext, public_key={"e": ..., "n": ...}, mode="pollard_rho"|"fermat", timeout_sec=5.0)`
+- `crack(ciphertext, public_key={"e": ..., "n": ...}, mode="pollard_rho"|"fermat", timeout_sec=30.0)`
 - `metadata`: `mode`, `timed_out`, `modulus_bits`, `p`, `q`, `steps` (or `error`).
 
 ### `TwoDESAttacker()` (`attacks.two_des_attack`)
-- `crack(ciphertext, known_plaintext=..., known_ciphertext=..., key_bits=8, timeout_sec=10.0)` performs a known-plaintext Meet-in-the-Middle search.
+- `crack(ciphertext, known_plaintext=..., known_ciphertext=..., key_bits=8, timeout_sec=30.0)` performs a known-plaintext Meet-in-the-Middle search.
 - `key_bits` is limited to 16 per key for the interactive demo; full 56-bit DES keys are not practical to search.
 - `recovered_key` is a pair of hex DES keys; metadata includes the selected key-space size, steps, and timeout/error information.
 
 ### `ElGamalAttacker()` (`attacks.elgamal_attack`)
-- `crack(ciphertext, public_key={"p": ..., "g": ..., "h": ...}, mode="bsgs"|"nonce_reuse", timeout_sec=5.0, known_plaintext=..., known_ciphertext=...)`
+- `crack(ciphertext, public_key={"p": ..., "g": ..., "h": ...}, mode="bsgs"|"nonce_reuse", timeout_sec=30.0, known_plaintext=..., known_ciphertext=...)`
 - `metadata`: `mode`, `prime_bits`, `steps`, `table_size_m`, `timed_out` (for `"bsgs"`) or `reused_c1_matches` (for `"nonce_reuse"`).

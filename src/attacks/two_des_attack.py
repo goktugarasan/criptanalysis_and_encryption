@@ -56,7 +56,7 @@ class TwoDESAttacker(BaseAttacker):
             return self._failure(start, "Known plaintext and ciphertext block lengths do not match.")
 
         key_bits = kwargs.get("key_bits", 8)
-        timeout_sec = kwargs.get("timeout_sec", 10.0)
+        timeout_sec = kwargs.get("timeout_sec", 30.0)
         if type(key_bits) is not int or not 1 <= key_bits <= 16:
             return self._failure(start, "MITM key-space size must be between 1 and 16 bits per key.")
         if not isinstance(timeout_sec, (int, float)) or not math.isfinite(timeout_sec):

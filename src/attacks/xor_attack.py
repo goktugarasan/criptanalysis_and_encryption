@@ -165,7 +165,7 @@ class XORAttacker(BaseAttacker):
             overlap = min(len(target), len(reference))
             if len(fragment) > overlap:
                 raise ValueError("Crib is longer than the overlapping ciphertext bytes.")
-            timeout = float(kwargs.get("timeout_sec", 5.0))
+            timeout = float(kwargs.get("timeout_sec", 30.0))
             limit = kwargs.get("max_candidates", 10)
             if not math.isfinite(timeout) or not 0 < timeout <= 60:
                 raise ValueError("Attack timeout must be greater than 0 and at most 60 seconds.")

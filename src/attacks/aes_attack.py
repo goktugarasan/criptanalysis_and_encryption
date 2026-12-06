@@ -38,7 +38,7 @@ class AESAttacker(BaseAttacker):
         if not callable(oracle):
             return self._failure(start, "A callable padding oracle(ciphertext_bytes) -> bool is required.")
 
-        timeout_sec = kwargs.get("timeout_sec", 10.0)
+        timeout_sec = kwargs.get("timeout_sec", 30.0)
         if isinstance(timeout_sec, bool) or not isinstance(timeout_sec, (int, float)) or timeout_sec <= 0 or timeout_sec > 120:
             return self._failure(start, "Timeout must be between 0 and 120 seconds.")
 

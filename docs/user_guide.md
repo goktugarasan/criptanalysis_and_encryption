@@ -19,7 +19,7 @@ streamlit run app.py
 ```
 
 1. Select an **Algorithm** in the left sidebar (`1. Caesar` through `10. ElGamal`).
-2. For classical ciphers (`1`–`5`), choose **English (26 letters)** or **Turkish (29 letters)**.
+2. For classical ciphers (`1`–`5`) and XOR crib-dragging scoring (`6`), choose **English (26 letters)** or **Turkish (29 letters)** under **Language** in the sidebar.
 3. Use the **Encrypt / Decrypt** tab to generate keys/keypairs and produce ciphertexts.
 4. Switch to the **Cryptanalysis (Crack)** tab to run statistical, algebraic, or factorization attacks.
 

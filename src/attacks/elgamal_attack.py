@@ -19,7 +19,7 @@ class ElGamalAttacker(BaseAttacker):
         p: int,
         g: int,
         h: int,
-        timeout_sec: float = 5.0,
+        timeout_sec: float = 30.0,
     ) -> tuple[int | None, int, bool, str]:
         """
         Solve g^x ≡ h (mod p) in O(sqrt(p)) time and space.
@@ -54,7 +54,7 @@ class ElGamalAttacker(BaseAttacker):
         self,
         ciphertext: str,
         public_key: dict[str, int],
-        timeout_sec: float = 5.0,
+        timeout_sec: float = 30.0,
     ) -> AttackResult:
         start = time.perf_counter()
         p, g, h = int(public_key["p"]), int(public_key["g"]), int(public_key["h"])
@@ -198,7 +198,7 @@ class ElGamalAttacker(BaseAttacker):
         public_key = kwargs["public_key"]
 
         if mode == "bsgs":
-            timeout_sec = float(kwargs.get("timeout_sec", 5.0))
+            timeout_sec = float(kwargs.get("timeout_sec", 30.0))
             return self._crack_bsgs(ciphertext, public_key, timeout_sec=timeout_sec)
         if mode == "nonce_reuse":
             return self._crack_nonce_reuse(

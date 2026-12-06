@@ -54,7 +54,7 @@ class HillAttacker(BaseAttacker):
                     "candidates_evaluated": 0, "warning": "Statistical row/pair-pruned search, "
                     "not guaranteed recovery. Short or unusual text and narrow beams can select a wrong key."}
         try:
-            timeout = float(options.get("timeout_sec", 10.0))
+            timeout = float(options.get("timeout_sec", 30.0))
             breadth = options.get("row_candidates", 64)
             padding = options.get("padding", True)
             modulus = self.cipher.lang.alphabet_size
@@ -194,7 +194,7 @@ class HillAttacker(BaseAttacker):
             if type(size) is not int or size != 2:
                 raise ValueError("Ciphertext-only attack supports 2x2 Hill only. "
                                  "Use Known Plaintext for 3x3 matrices.")
-            timeout = float(options.get("timeout_sec", 10.0))
+            timeout = float(options.get("timeout_sec", 30.0))
             breadth = options.get("row_candidates", 64)
             modulus = self.cipher.lang.alphabet_size
             if not math.isfinite(timeout) or not 0 < timeout <= 120:
@@ -343,7 +343,7 @@ class HillAttacker(BaseAttacker):
                 raise ValueError("Block size must be 2, 3 or 'auto'.")
             if mode not in ("known_plaintext", "ciphertext_only"):
                 raise ValueError("Use 'known_plaintext' or 'ciphertext_only' attack mode.")
-            timeout = float(kwargs.get("timeout_sec", 10.0))
+            timeout = float(kwargs.get("timeout_sec", 30.0))
             if not math.isfinite(timeout) or not 0 < timeout <= 120:
                 raise ValueError("Timeout must be greater than 0 and at most 120 seconds.")
             count = len(self.cipher.lang.normalize_letters(ciphertext))
