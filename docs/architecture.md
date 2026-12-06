@@ -23,6 +23,7 @@
 | - ColumnarTranspositionCipher |              | - ColumnarTranspositionAttacker |
 | - XORCipher                 |               | - XORAttacker               |
 | - TwoDESCipher               |               | - TwoDESAttacker             |
+| - AESCipher                 |               | - AESAttacker               |
 | - RSACipher                 |               | - RSAAttacker               |
 | - ElGamalCipher             |               | - ElGamalAttacker           |
 +--------------+--------------+               +--------------+--------------+
@@ -69,7 +70,7 @@
 
 2. **Cipher Contract (`src/core/base_cipher.py`)**:
    - All implemented ciphers inherit from `BaseCipher` and expose `encrypt(plaintext, key)` and `decrypt(ciphertext, key)`.
-   - Random key/keystream generation uses `secrets` for `SubstitutionCipher`, `HillCipher`, `XORCipher`, and `TwoDESCipher`. Educational keypair generation in `RSACipher` and `ElGamalCipher` implements Miller-Rabin primality testing from scratch (`random`), with deliberate vulnerability toggles (`close_primes` in RSA, `fixed_nonce` in ElGamal).
+   - Random key/keystream generation uses `secrets` for `SubstitutionCipher`, `HillCipher`, `XORCipher`, `TwoDESCipher`, and `AESCipher`. Educational keypair generation in `RSACipher` and `ElGamalCipher` implements Miller-Rabin primality testing from scratch (`random`), with deliberate vulnerability toggles (`close_primes` in RSA, `fixed_nonce` in ElGamal).
 
 3. **Attacker Contract (`src/core/base_attacker.py`)**:
    - Every attacker inherits from `BaseAttacker`, implements `crack(ciphertext, **kwargs) -> AttackResult`, and reports `recovered_plaintext`, `recovered_key`, `elapsed_ms`, optional `accuracy`, and structured `metadata` (scores, candidate lists, timeout flags, warnings, or error messages).
@@ -82,7 +83,7 @@
 
 ## 4. Implementation Status
 
-Nine of the ten algorithms listed in `app.py` are implemented (`Caesar`, `Vigenère`, `Monoalphabetic Substitution`, `Hill Cipher`, `Columnar Transposition`, `XOR / Stream Cipher`, `2DES`, `RSA`, `ElGamal`). `AES (ECB & CBC)` is currently a UI placeholder.
+All ten algorithms listed in `app.py` are implemented (`Caesar`, `Vigenère`, `Monoalphabetic Substitution`, `Hill Cipher`, `Columnar Transposition`, `XOR / Stream Cipher`, `2DES`, `AES (CBC)`, `RSA`, `ElGamal`).
 
 ## 5. Licensing Note
 

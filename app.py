@@ -6,6 +6,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
+from attacks.aes_attack import AESAttacker
 from attacks.caesar_attack import CaesarAttacker
 from attacks.columnar_transposition_attack import ColumnarTranspositionAttacker
 from attacks.elgamal_attack import ElGamalAttacker
@@ -15,6 +16,7 @@ from attacks.substitution_attack import SubstitutionAttacker
 from attacks.two_des_attack import TwoDESAttacker
 from attacks.vigenere_attack import VigenereAttacker
 from attacks.xor_attack import XORAttacker
+from ciphers.aes import AESCipher
 from ciphers.caesar import CaesarCipher
 from ciphers.columnar_transposition import ColumnarTranspositionCipher
 from ciphers.elgamal import ElGamalCipher
@@ -39,12 +41,12 @@ ALGORITHMS = [
     "5. Columnar Transposition",
     "6. XOR / Stream Cipher",
     "7. 2DES",
-    "8. AES (ECB & CBC)",
+    "8. AES (CBC)",
     "9. RSA",
     "10. ElGamal",
 ]
 
-UNIMPLEMENTED_ALGORITHMS = {"8. AES (ECB & CBC)"}
+UNIMPLEMENTED_ALGORITHMS: set[str] = set()
 CLASSICAL_ALGORITHMS = set(ALGORITHMS[:5])
 
 LANGUAGE_OPTIONS = {
@@ -117,6 +119,29 @@ def _ensure_two_des_keys(cipher: TwoDESCipher, key_bits: int, *, force: bool = F
             cipher.generate_keypair(key_bits)
         )
         st.session_state["two_des_key_bits_used"] = key_bits
+
+
+def _ensure_aes_key(cipher: AESCipher, key_bits: int, *, force: bool = False) -> None:
+    if (
+        force
+        or "aes_key" not in st.session_state
+        or st.session_state.get("aes_key_bits_used") != key_bits
+    ):
+        st.session_state["aes_key"] = cipher.generate_key(key_bits)
+        st.session_state["aes_key_bits_used"] = key_bits
+
+
+def _make_aes_padding_oracle(key: str):
+    oracle_cipher = AESCipher()
+
+    def oracle(candidate: bytes) -> bool:
+        try:
+            oracle_cipher.decrypt_bytes(candidate, key)
+            return True
+        except ValueError:
+            return False
+
+    return oracle
 
 
 def _ensure_rsa_keys(cipher: RSACipher, bits: int, close_primes: bool, *, force: bool = False) -> None:
@@ -379,6 +404,38 @@ with tab_crypto:
                     try:
                         crypto_action = "Decryption"
                         crypto_output = cipher.decrypt(plaintext, keys)
+                    except ValueError as exc:
+                        crypto_error = f"Decryption failed: {exc}"
+
+        elif selected_algo == "8. AES (CBC)":
+            aes_key_bits = st.selectbox("Key Size (bits)", [128, 192, 256], key="aes_key_bits")
+            cipher = AESCipher()
+            force_new = st.button("Generate Random Key")
+            _ensure_aes_key(cipher, aes_key_bits, force=force_new)
+            key = st.text_input("Key (hex)", key="aes_key")
+            iv_input = st.text_input(
+                "IV (hex, optional)",
+                placeholder="Leave blank for random 16-byte IV, or enter 32 hex chars...",
+            )
+            st.caption(
+                f"AES-{aes_key_bits}-CBC prepends the 16-byte IV to the ciphertext (IV || C) as hex. "
+                "Supplying a fixed IV demonstrates IV reuse."
+            )
+
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("Encrypt", use_container_width=True):
+                    try:
+                        crypto_action = "Encryption"
+                        iv_arg = iv_input.strip() if iv_input.strip() else None
+                        crypto_output = cipher.encrypt(plaintext, key, iv=iv_arg)
+                    except ValueError as exc:
+                        crypto_error = f"Encryption failed: {exc}"
+            with col2:
+                if st.button("Decrypt", use_container_width=True):
+                    try:
+                        crypto_action = "Decryption"
+                        crypto_output = cipher.decrypt(plaintext, key)
                     except ValueError as exc:
                         crypto_error = f"Decryption failed: {exc}"
 
@@ -814,6 +871,70 @@ with tab_attack:
                     st.caption(f"Search steps: {result.metadata['steps']:,}")
                     _render_attack_advisories(result)
                     _render_recovered_plaintext(result.recovered_plaintext)
+
+        elif selected_algo == "8. AES (CBC)":
+            attack_mode = st.radio(
+                "Attack Method",
+                ["CBC Padding Oracle", "CBC IV Reuse"],
+            )
+            attacker = AESAttacker()
+            options: dict = {}
+
+            if attack_mode == "CBC Padding Oracle":
+                options["mode"] = "padding_oracle"
+                active_key = st.session_state["aes_key"]
+                st.info(
+                    "Decrypts CBC ciphertext byte-by-byte using only a simulated server PKCS#7 padding "
+                    "oracle backed by the active Encrypt / Decrypt key."
+                )
+                st.caption(
+                    f"Simulated oracle uses the active {len(AESCipher.parse_key(active_key)) * 8}-bit key; "
+                    "the attacker receives only valid/invalid padding booleans."
+                )
+                options["oracle"] = _make_aes_padding_oracle(active_key)
+                options["timeout_sec"] = st.slider("Time Limit (seconds)", 1, 60, 10)
+            else:
+                options["mode"] = "iv_reuse"
+                st.info(
+                    "Compares two CBC ciphertexts to detect IV reuse and recover shared leading plaintext "
+                    "blocks using known plaintext from the other message."
+                )
+                options["other_ciphertext"] = st.text_area("Other CBC Ciphertext (hex)")
+                options["known_plaintext"] = st.text_area("Known Plaintext from Other Message (optional)")
+
+            if st.button("Start Attack", type="primary"):
+                with st.spinner("Running AES cryptanalysis..."):
+                    result = attacker.crack(target_ciphertext, **options)
+
+                if not _render_attack_error(result):
+                    if result.metadata["mode"] == "padding_oracle":
+                        c1, c2, c3 = st.columns(3)
+                        c1.metric("Blocks Recovered", result.metadata["blocks_recovered"])
+                        c2.metric("Oracle Queries", f"{result.metadata['oracle_queries']:,}")
+                        c3.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                        _render_attack_advisories(result)
+                        if not result.metadata["padding_valid"]:
+                            st.warning("Recovered bytes did not end in valid PKCS#7 padding; showing raw bytes.")
+                        _render_recovered_plaintext(result.recovered_plaintext)
+                        st.write("Recovered Plaintext (hex):")
+                        st.code(result.metadata["recovered_hex"], language="text")
+                    else:
+                        c1, c2, c3 = st.columns(3)
+                        c1.metric("IV Reused", "Yes" if result.metadata["iv_reused"] else "No")
+                        c2.metric("Shared Prefix Blocks", result.metadata["shared_prefix_blocks"])
+                        c3.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                        st.caption(
+                            f"Target IV: {result.metadata['iv1_hex']} | "
+                            f"Other IV: {result.metadata['iv2_hex']}"
+                        )
+                        _render_attack_advisories(result)
+                        if result.recovered_plaintext is not None:
+                            _render_recovered_plaintext(result.recovered_plaintext)
+                        else:
+                            st.info(
+                                "Provide matching known plaintext for the other message when shared prefix "
+                                "blocks exist to display recovered prefix bytes."
+                            )
 
         elif selected_algo == "9. RSA":
             attack_mode = st.radio(

@@ -4,10 +4,10 @@ From-scratch Python implementation and empirical cryptanalysis of classical and 
 
 ## Features
 
-- **9 Implemented Ciphers & Cryptanalysis Modules** (out of 10 planned in `app.py`):
+- **10 Implemented Ciphers & Cryptanalysis Modules** (all 10 algorithms in `app.py`):
   - **Classical (EN 26-letter & TR 29-letter):** Caesar, Vigenère, Monoalphabetic Substitution, Hill Cipher (`2x2` / `3x3`), and Columnar Transposition.
-  - **Modern & Stream:** XOR / Stream Cipher (UTF-8 & raw bytes), 2DES, textbook RSA, and ElGamal.
-- **Session-Isolated Cryptanalysis:** Attackers operate strictly on ciphertexts (and declared public parameters or known-plaintext inputs) without reading encryption keys or UI session state.
+  - **Modern & Stream:** XOR / Stream Cipher (UTF-8 & raw bytes), 2DES, AES (CBC), textbook RSA, and ElGamal.
+- **Session-Isolated Cryptanalysis:** Attackers operate strictly on ciphertexts (and declared public parameters, known-plaintext inputs, or padding-oracle responses) without reading encryption keys or UI session state.
 - **Offline N-gram Scoring:** Prebuilt English (`UD_English-EWT`) and Turkish (`UD_Turkish-IMST`) 3/4-gram models in `data/substitution/` with zero runtime network dependencies.
 - **Reproducible Engineering:** Automated tests (`pytest`), seeded `10`-run benchmark suite with raw/summary CSVs and paired statistical tests, Docker setup, and GitHub Actions CI.
 
@@ -22,16 +22,11 @@ From-scratch Python implementation and empirical cryptanalysis of classical and 
 | 5 | **Columnar Transposition** | Keyword-based column permutation; preserves case and non-letter positions | Ciphertext-only key-width and column-order search ranked with offline n-gram scoring |
 | 6 | **XOR / Stream Cipher** | Finite hex/byte keystream XOR (`C = P XOR S`, non-repeating, UTF-8/binary) | Keystream reuse: Crib Dragging (n-gram scored), Known Plaintext (`·` / `??` for unknowns), Many-Time Pad (space voting) |
 | 7 | **2DES** | Two sequential DES encryptions; PKCS#7-padded 8-byte blocks; two 64-bit hex keys | Known-Plaintext Meet-in-the-Middle (demonstrated with a reduced key space per key) |
+| 8 | **AES (CBC)** | From-scratch FIPS 197 AES-128/192/256 in CBC mode; PKCS#7-padded 16-byte blocks; prepends 16-byte IV | CBC Padding Oracle, CBC IV Reuse |
 | 9 | **RSA** | From-scratch Miller-Rabin primes, byte-by-byte JSON blocks, optional `close_primes` | Pollard's Rho (small modulus), Fermat's Factorization (`p ≈ q`) |
 | 10 | **ElGamal** | Safe prime `p = 2q + 1`, byte-by-byte `[c1, c2]` pairs, optional `fixed_nonce` | Baby-Step Giant-Step (DLP), Nonce Reuse (known plaintext) |
 
-> **Note:** Classical statistical attacks and XOR crib/space-voting return ranked estimates rather than certainty; short, repetitive, or non-standard inputs may remain ambiguous. The 2DES MITM demo deliberately restricts each key's search space; full 56-bit DES keys are not practical to crack this way. Keep Hill's padding checkbox consistent across encryption, decryption, and attacks.
-
-## TODO (Unimplemented Algorithms)
-
-The following entry is currently a UI placeholder in `app.py`:
-
-- [ ] **8. AES (ECB & CBC)** — ECB/CBC modes and structural attacks (ECB pattern/block replay, CBC padding oracle / bit-flipping / IV reuse).
+> **Note:** Classical statistical attacks and XOR crib/space-voting return ranked estimates rather than certainty; short, repetitive, or non-standard inputs may remain ambiguous. The 2DES MITM demo deliberately restricts each key's search space; full 56-bit DES keys are not practical to crack this way. In **AES (CBC)**, the CBC Padding Oracle demo runs against a simulated oracle backed by the active key while exposing only valid/invalid PKCS#7 padding booleans to the attacker. Keep Hill's padding checkbox consistent across encryption, decryption, and attacks.
 
 ## Architecture
 

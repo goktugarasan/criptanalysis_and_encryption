@@ -77,6 +77,28 @@ def test_vigenere_ui_empty_ciphertext_shows_error_without_crash():
     assert "no valid alphabet letters" in app.error[0].value.lower()
 
 
+def test_aes_ui_encrypt_decrypt_and_padding_oracle():
+    app = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    app.sidebar.selectbox[0].select("8. AES (CBC)").run()
+    assert not app.exception
+
+    secret = "AES UI roundtrip!"
+    next(t for t in app.text_area if t.label == "Input Text").set_value(secret)
+    next(b for b in app.button if b.label == "Encrypt").click().run()
+    ciphertext = app.code[0].value
+
+    next(t for t in app.text_area if t.label == "Input Text").set_value(ciphertext)
+    next(b for b in app.button if b.label == "Decrypt").click().run()
+    assert not app.exception
+    assert app.code[-1].value == secret
+
+    app.radio[0].set_value("CBC Padding Oracle").run()
+    next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value(ciphertext)
+    next(b for b in app.button if b.label == "Start Attack").click().run()
+    assert not app.exception
+    assert next(t for t in app.text_area if t.label == "Recovered Plaintext").value == secret
+
+
 def test_rsa_ui_invalid_ciphertext_shows_error():
     app = AppTest.from_file(APP_PATH, default_timeout=20).run()
     app.sidebar.selectbox[0].select("9. RSA").run()

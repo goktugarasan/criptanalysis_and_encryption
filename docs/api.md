@@ -37,6 +37,7 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
 | `ColumnarTranspositionCipher(language="en")` | `ciphers.columnar_transposition` | Keyword `str` | Stable left-to-right ordering for repeated letters; case and non-letter positions are preserved |
 | `XORCipher()` | `ciphers.xor` | Hex `str` or `bytes` | `generate_key(length)`, `parse_key(key)`, `parse_ciphertext(ct)`, `decrypt_bytes(ct, key)`; `encrypt` accepts `str \| bytes` and returns hex `str` |
 | `TwoDESCipher()` | `ciphers.two_des` | Pair of 16-character hex keys | `generate_keypair(key_bits=56)`; PKCS#7-padded 8-byte blocks; `encrypt` returns hex and `decrypt_bytes` supports binary plaintext |
+| `AESCipher()` | `ciphers.aes` | Hex `str` or `bytes` (128/192/256-bit) | From-scratch FIPS 197 AES-CBC; `generate_key(key_bits=128)`, `generate_iv()`; PKCS#7-padded 16-byte blocks; prepends 16-byte IV (`IV \|\| C`) |
 | `RSACipher()` | `ciphers.rsa` | `{"e": int, "n": int}` (pub) / `{"d": int, "n": int, ...}` (priv) | `generate_keypair(bits=32, close_primes=False)`; byte-by-byte UTF-8 encryption as JSON integer list |
 | `ElGamalCipher()` | `ciphers.elgamal` | `{"p": int, "g": int, "h": int}` (pub) / `{"p": int, "g": int, "x": int}` (priv) | `generate_keypair(bits=24)`, `encrypt(plaintext, key, fixed_nonce=None)`; returns JSON `[c1, c2]` pairs |
 
@@ -76,6 +77,11 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
   - `mode="many_time_pad"`: `ciphertexts=[...]` (at least 2 additional distinct ciphertexts).
 - `recovered_key` uses `??` for unknown keystream bytes; `recovered_plaintext` uses `·` for unknown bytes.
 - `metadata`: `mode`, `recovered_byte_count`, `target_byte_count`, `coverage_percent`, `recovery_complete`, `known_byte_mask`, `recovered_hex`, `warning`, `timed_out`, plus mode-specific fields (`top_candidates`, `pair_xor_hex`, etc.).
+
+### `AESAttacker()` (`attacks.aes_attack`)
+- `crack(ciphertext, mode="padding_oracle", ...)`
+  - `mode="padding_oracle"`: requires `oracle(candidate_bytes) -> bool` and optional `timeout_sec=10.0`; recovers CBC plaintext byte-by-byte.
+  - `mode="iv_reuse"`: `other_ciphertext`, optional `known_plaintext`; detects `iv_reused` and `shared_prefix_blocks` and recovers matching leading plaintext blocks.
 
 ### `RSAAttacker()` (`attacks.rsa_attack`)
 - `crack(ciphertext, public_key={"e": ..., "n": ...}, mode="pollard_rho"|"fermat", timeout_sec=5.0)`

@@ -23,9 +23,9 @@ streamlit run app.py
 3. Use the **Encrypt / Decrypt** tab to generate keys/keypairs and produce ciphertexts.
 4. Switch to the **Cryptanalysis (Crack)** tab to run statistical, algebraic, or factorization attacks.
 
-> **Note:** `8. AES (ECB & CBC)` is currently a placeholder entry in the menu.
+For `7. 2DES`, use the **Demo Key Bits (per key)** slider in **Encrypt / Decrypt** to adjust the reduced key-space size used by the educational Meet-in-the-Middle demo. Generate the two keys, encrypt a known plaintext and a target message with the same pair, then provide the known plaintext and its ciphertext in the **Cryptanalysis (Crack)** tab. The reduced keys make the demo searchable; this is not secure for real data.
 
-For `7. 2DES`, the sidebar selects the reduced key-space size used by the educational Meet-in-the-Middle demo. Generate the two keys, encrypt a known plaintext and a target message with the same pair, then provide the known plaintext and its ciphertext in the **Cryptanalysis (Crack)** tab. The reduced keys make the demo searchable; this is not secure for real data.
+For `8. AES (CBC)`, select a 128-, 192-, or 256-bit key in **Encrypt / Decrypt** (with an optional 16-byte hex IV to demonstrate IV reuse). In **Cryptanalysis (Crack)**, test CBC padding oracle (using a simulated oracle over the active key) and CBC IV reuse plaintext recovery.
 
 ## 3. Running Tests
 
