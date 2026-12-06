@@ -1,4 +1,4 @@
-"""UI regression tests for Caesar, RSA, and ElGamal flows in app.py."""
+"""UI regression tests for standardized flows in app.py."""
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
@@ -25,12 +25,12 @@ def test_columnar_transposition_ui_encrypt_and_decrypt():
     next(t for t in app.text_input if t.label == "Keyword").set_value("ZEBRAS")
 
     next(b for b in app.button if b.label == "Encrypt").click().run()
-    ciphertext = app.success[0].value
+    ciphertext = app.code[0].value
     next(t for t in app.text_area if t.label == "Input Text").set_value(ciphertext)
     next(b for b in app.button if b.label == "Decrypt").click().run()
 
     assert not app.exception
-    assert app.success[-1].value == "Meet me at the old bridge!"
+    assert app.code[-1].value == "Meet me at the old bridge!"
 
     next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value("AB")
     next(b for b in app.button if b.label == "Start Attack").click().run()
@@ -55,24 +55,33 @@ def test_two_des_ui_encrypt_decrypt_and_mitm_attack():
     known_ciphertext = app.code[0].value
     next(t for t in app.text_area if t.label == "Input Text").set_value(known_ciphertext)
     next(b for b in app.button if b.label == "Decrypt").click().run()
-    assert app.success[-1].value == known_plaintext
+    assert app.code[-1].value == known_plaintext
 
     cipher = TwoDESCipher()
     target_ciphertext = cipher.encrypt(target_plaintext, keys)
     next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value(target_ciphertext)
-    next(t for t in app.text_area if t.label == "Known Plaintext (2DES)").set_value(known_plaintext)
+    next(t for t in app.text_area if t.label == "Known Plaintext").set_value(known_plaintext)
     next(t for t in app.text_area if t.label == "Matching Known Ciphertext (hex)").set_value(known_ciphertext)
-    next(b for b in app.button if b.label == "Start MITM Attack").click().run()
+    next(b for b in app.button if b.label == "Start Attack").click().run()
 
     assert not app.exception
     assert next(t for t in app.text_area if t.label == "Recovered Plaintext").value == target_plaintext
+
+
+def test_vigenere_ui_empty_ciphertext_shows_error_without_crash():
+    app = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    app.sidebar.selectbox[0].select("2. Vigenère").run()
+    next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value("")
+    next(b for b in app.button if b.label == "Start Attack").click().run()
+    assert not app.exception
+    assert "no valid alphabet letters" in app.error[0].value.lower()
 
 
 def test_rsa_ui_invalid_ciphertext_shows_error():
     app = AppTest.from_file(APP_PATH, default_timeout=20).run()
     app.sidebar.selectbox[0].select("9. RSA").run()
     next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value("not json")
-    next(b for b in app.button if b.label == "Start RSA Attack").click().run()
+    next(b for b in app.button if b.label == "Start Attack").click().run()
     assert not app.exception
     assert "decryption failed" in app.error[0].value.lower()
 
@@ -83,14 +92,13 @@ def test_elgamal_ui_attack_mode_switching_and_nonce_reuse():
     assert not app.exception
 
     # Baby-Step Giant-Step should not display Nonce Reuse inputs.
-    assert any(b.label == "Start BSGS Attack" for b in app.button)
-    assert not any(b.label == "Start Nonce Reuse Attack" for b in app.button)
+    assert any(b.label == "Start Attack" for b in app.button)
+    assert not any(t.label.startswith("Known Plaintext") for t in app.text_area)
 
     # Switching to Nonce Reuse should display its inputs and perform recovery.
     app.radio[0].set_value("Nonce Reuse (Known Plaintext)").run()
     assert not app.exception
-    assert any(b.label == "Start Nonce Reuse Attack" for b in app.button)
-    assert not any(b.label == "Start BSGS Attack" for b in app.button)
+    assert any(t.label.startswith("Known Plaintext") for t in app.text_area)
 
     pub = app.session_state["elgamal_pub"]
     cipher = ElGamalCipher()
@@ -101,9 +109,9 @@ def test_elgamal_ui_attack_mode_switching_and_nonce_reuse():
     target_ct = cipher.encrypt(secret_msg, pub, fixed_nonce=reused_k)
 
     next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value(target_ct)
-    next(t for t in app.text_input if t.label.startswith("Known Plaintext")).set_value(known_msg)
-    next(t for t in app.text_area if t.label.startswith("Known Ciphertext")).set_value(known_ct)
-    next(b for b in app.button if b.label == "Start Nonce Reuse Attack").click().run()
+    next(t for t in app.text_area if t.label.startswith("Known Plaintext")).set_value(known_msg)
+    next(t for t in app.text_area if t.label.startswith("Matching Known Ciphertext")).set_value(known_ct)
+    next(b for b in app.button if b.label == "Start Attack").click().run()
 
     assert not app.exception
     assert next(t for t in app.text_area if t.label == "Recovered Plaintext").value == secret_msg
