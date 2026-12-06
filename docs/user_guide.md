@@ -23,7 +23,9 @@ streamlit run app.py
 3. Use the **Encrypt / Decrypt** tab to generate keys/keypairs and produce ciphertexts.
 4. Switch to the **Cryptanalysis (Crack)** tab to run statistical, algebraic, or factorization attacks.
 
-> **Note:** `5. Columnar Transposition`, `7. 2DES`, and `8. AES (ECB & CBC)` are currently placeholder entries in the menu.
+> **Note:** `8. AES (ECB & CBC)` is currently a placeholder entry in the menu.
+
+For `7. 2DES`, the sidebar selects the reduced key-space size used by the educational Meet-in-the-Middle demo. Generate the two keys, encrypt a known plaintext and a target message with the same pair, then provide the known plaintext and its ciphertext in the **Cryptanalysis (Crack)** tab. The reduced keys make the demo searchable; this is not secure for real data.
 
 ## 3. Running Tests
 

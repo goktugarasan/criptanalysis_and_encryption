@@ -20,7 +20,9 @@
 | - VigenereCipher            |               | - VigenereAttacker          |
 | - SubstitutionCipher        |               | - SubstitutionAttacker      |
 | - HillCipher                |               | - HillAttacker              |
+| - ColumnarTranspositionCipher |              | - ColumnarTranspositionAttacker |
 | - XORCipher                 |               | - XORAttacker               |
+| - TwoDESCipher               |               | - TwoDESAttacker             |
 | - RSACipher                 |               | - RSAAttacker               |
 | - ElGamalCipher             |               | - ElGamalAttacker           |
 +--------------+--------------+               +--------------+--------------+
@@ -67,11 +69,12 @@
 
 2. **Cipher Contract (`src/core/base_cipher.py`)**:
    - All implemented ciphers inherit from `BaseCipher` and expose `encrypt(plaintext, key)` and `decrypt(ciphertext, key)`.
-   - Random key/keystream generation uses `secrets` for `SubstitutionCipher`, `HillCipher`, and `XORCipher`. Educational keypair generation in `RSACipher` and `ElGamalCipher` implements Miller-Rabin primality testing from scratch (`random`), with deliberate vulnerability toggles (`close_primes` in RSA, `fixed_nonce` in ElGamal).
+   - Random key/keystream generation uses `secrets` for `SubstitutionCipher`, `HillCipher`, `XORCipher`, and `TwoDESCipher`. Educational keypair generation in `RSACipher` and `ElGamalCipher` implements Miller-Rabin primality testing from scratch (`random`), with deliberate vulnerability toggles (`close_primes` in RSA, `fixed_nonce` in ElGamal).
 
 3. **Attacker Contract (`src/core/base_attacker.py`)**:
    - Every attacker inherits from `BaseAttacker`, implements `crack(ciphertext, **kwargs) -> AttackResult`, and reports `recovered_plaintext`, `recovered_key`, `elapsed_ms`, optional `accuracy`, and structured `metadata` (scores, candidate lists, timeout flags, warnings, or error messages).
    - **Session Isolation**: Attack modules for classical ciphers and XOR never read encryption session state or call cipher encryption/key-generation routines during cryptanalysis.
+   - `TwoDESAttacker` uses only the target ciphertext, a matching known-plaintext pair, and an explicitly selected reduced key-space size; it does not read the UI's generated keys.
 
 4. **Shared Statistical Scoring (`src/attacks/substitution_attack.py`)**:
    - `_load_model(language)` caches (`@lru_cache`) a flat lookup table of interpolated log-probabilities over `(|alphabet| + 1)^4` 4-gram codes (with word boundaries collapsed to `' '` and trigram backoff for unseen quadgrams).
@@ -79,7 +82,7 @@
 
 ## 4. Implementation Status
 
-Seven of the ten algorithms listed in `app.py` are implemented (`Caesar`, `Vigenère`, `Monoalphabetic Substitution`, `Hill Cipher`, `XOR / Stream Cipher`, `RSA`, `ElGamal`). `Columnar Transposition`, `2DES`, and `AES (ECB & CBC)` are currently UI placeholders.
+Nine of the ten algorithms listed in `app.py` are implemented (`Caesar`, `Vigenère`, `Monoalphabetic Substitution`, `Hill Cipher`, `Columnar Transposition`, `XOR / Stream Cipher`, `2DES`, `RSA`, `ElGamal`). `AES (ECB & CBC)` is currently a UI placeholder.
 
 ## 5. Licensing Note
 

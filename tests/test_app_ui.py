@@ -3,6 +3,7 @@ from pathlib import Path
 from streamlit.testing.v1 import AppTest
 
 from ciphers.elgamal import ElGamalCipher
+from ciphers.two_des import TwoDESCipher
 
 APP_PATH = Path(__file__).resolve().parents[1] / "app.py"
 
@@ -15,6 +16,56 @@ def test_caesar_ui_invalid_key_shows_error():
     next(b for b in app.button if b.label == "Encrypt").click().run()
     assert not app.exception
     assert "integer" in app.error[0].value.lower()
+
+
+def test_columnar_transposition_ui_encrypt_and_decrypt():
+    app = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    app.sidebar.selectbox[0].select("5. Columnar Transposition").run()
+    next(t for t in app.text_area if t.label == "Input Text").set_value("Meet me at the old bridge!")
+    next(t for t in app.text_input if t.label == "Keyword").set_value("ZEBRAS")
+
+    next(b for b in app.button if b.label == "Encrypt").click().run()
+    ciphertext = app.success[0].value
+    next(t for t in app.text_area if t.label == "Input Text").set_value(ciphertext)
+    next(b for b in app.button if b.label == "Decrypt").click().run()
+
+    assert not app.exception
+    assert app.success[-1].value == "Meet me at the old bridge!"
+
+    next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value("AB")
+    next(b for b in app.button if b.label == "Start Attack").click().run()
+    assert not app.exception
+    assert "At least four valid letters" in app.error[-1].value
+
+
+def test_two_des_ui_encrypt_decrypt_and_mitm_attack():
+    app = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    app.sidebar.selectbox[0].select("7. 2DES").run()
+    assert not app.exception
+
+    keys = (
+        app.session_state["two_des_key1"],
+        app.session_state["two_des_key2"],
+    )
+    known_plaintext = "A known 2DES plaintext."
+    target_plaintext = "Recovered by meet in the middle."
+
+    next(t for t in app.text_area if t.label == "Input Text").set_value(known_plaintext)
+    next(b for b in app.button if b.label == "Encrypt").click().run()
+    known_ciphertext = app.code[0].value
+    next(t for t in app.text_area if t.label == "Input Text").set_value(known_ciphertext)
+    next(b for b in app.button if b.label == "Decrypt").click().run()
+    assert app.success[-1].value == known_plaintext
+
+    cipher = TwoDESCipher()
+    target_ciphertext = cipher.encrypt(target_plaintext, keys)
+    next(t for t in app.text_area if t.label == "Ciphertext to Crack").set_value(target_ciphertext)
+    next(t for t in app.text_area if t.label == "Known Plaintext (2DES)").set_value(known_plaintext)
+    next(t for t in app.text_area if t.label == "Matching Known Ciphertext (hex)").set_value(known_ciphertext)
+    next(b for b in app.button if b.label == "Start MITM Attack").click().run()
+
+    assert not app.exception
+    assert next(t for t in app.text_area if t.label == "Recovered Plaintext").value == target_plaintext
 
 
 def test_rsa_ui_invalid_ciphertext_shows_error():

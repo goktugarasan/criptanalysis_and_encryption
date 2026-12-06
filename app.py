@@ -19,6 +19,10 @@ from ciphers.hill import HillCipher
 from attacks.hill_attack import HillAttacker
 from ciphers.xor import XORCipher
 from attacks.xor_attack import XORAttacker
+from ciphers.columnar_transposition import ColumnarTranspositionCipher
+from attacks.columnar_transposition_attack import ColumnarTranspositionAttacker
+from ciphers.two_des import TwoDESCipher
+from attacks.two_des_attack import TwoDESAttacker
 
 st.set_page_config(
     page_title="Cryptanalysis & Encryption Lab",
@@ -59,6 +63,11 @@ if selected_algo in CLASSICAL_ALGORITHMS:
 else:
     lang_code = "en"  # Unused by modern byte-level algorithms
 
+if selected_algo == "7. 2DES":
+    two_des_key_bits = st.sidebar.slider("2DES demo key bits per key", 4, 16, 8)
+else:
+    two_des_key_bits = 8
+
 tab_crypto, tab_attack = st.tabs(["Encrypt / Decrypt", "Cryptanalysis (Crack)"])
 
 with tab_crypto:
@@ -73,6 +82,24 @@ with tab_crypto:
         key = ""
     elif selected_algo == "9. RSA":
         key = ""
+    elif selected_algo == "7. 2DES":
+        cipher = TwoDESCipher()
+        generate_keys = st.button("Generate New Keys")
+        if (
+            generate_keys
+            or "two_des_key1" not in st.session_state
+            or st.session_state.get("two_des_key_bits_used") != two_des_key_bits
+        ):
+            st.session_state["two_des_key1"], st.session_state["two_des_key2"] = (
+                cipher.generate_keypair(two_des_key_bits)
+            )
+            st.session_state["two_des_key_bits_used"] = two_des_key_bits
+        key1 = st.text_input("DES Key 1 (hex)", key="two_des_key1")
+        key2 = st.text_input("DES Key 2 (hex)", key="two_des_key2")
+        st.caption(
+            f"DES keys are 64-bit hex values. Demo keys use a reduced {two_des_key_bits}-bit "
+            "search space per key so the meet-in-the-middle attack can finish."
+        )
     elif selected_algo == "3. Monoalphabetic Substitution":
         cipher = SubstitutionCipher(language=lang_code)
         key_widget = f"substitution_key_{lang_code}"
@@ -96,6 +123,9 @@ with tab_crypto:
         st.caption("Padding appends 1 to block-size uppercase letters and removes them on decryption. "
                    "Keep the same setting for encryption, decryption and attack. "
                    "Without padding, the alphabet-letter count must be a multiple of the block size.")
+    elif selected_algo == "5. Columnar Transposition":
+        key = st.text_input("Keyword", placeholder="Enter a keyword (e.g., ZEBRAS)...")
+        st.caption("Repeated keyword letters are ordered from left to right. Punctuation stays in place.")
     elif selected_algo == "6. XOR / Stream Cipher":
         stream_length = st.number_input("Keystream Length (bytes)", min_value=1,
                                         value=max(32, len(plaintext.encode("utf-8"))), step=1)
@@ -172,6 +202,20 @@ with tab_crypto:
                     st.success(cipher.decrypt(plaintext, matrix, padding=hill_padding))
                 except ValueError as e:
                     st.error(str(e))
+    elif selected_algo == "5. Columnar Transposition":
+        cipher = ColumnarTranspositionCipher(language=lang_code)
+        with col1:
+            if st.button("Encrypt", use_container_width=True):
+                try:
+                    st.success(cipher.encrypt(plaintext, key))
+                except ValueError as e:
+                    st.error(str(e))
+        with col2:
+            if st.button("Decrypt", use_container_width=True):
+                try:
+                    st.success(cipher.decrypt(plaintext, key))
+                except ValueError as e:
+                    st.error(str(e))
     elif selected_algo == "6. XOR / Stream Cipher":
         cipher = XORCipher()
         with col1:
@@ -184,6 +228,21 @@ with tab_crypto:
             if st.button("Decrypt", use_container_width=True):
                 try:
                     st.success(cipher.decrypt(plaintext, key))
+                except ValueError as e:
+                    st.error(str(e))
+    elif selected_algo == "7. 2DES":
+        cipher = TwoDESCipher()
+        keys = (key1, key2)
+        with col1:
+            if st.button("Encrypt", use_container_width=True):
+                try:
+                    st.code(cipher.encrypt(plaintext, keys), language="text")
+                except ValueError as e:
+                    st.error(str(e))
+        with col2:
+            if st.button("Decrypt", use_container_width=True):
+                try:
+                    st.success(cipher.decrypt(plaintext, keys))
                 except ValueError as e:
                     st.error(str(e))
     elif selected_algo == "9. RSA":
@@ -414,6 +473,30 @@ with tab_attack:
                 st.write("Matrix Size Attempts:")
                 st.dataframe(result.metadata["size_results"], use_container_width=True)
                 st.text_area("Recovered Plaintext", result.recovered_plaintext, height=140)
+    elif selected_algo == "5. Columnar Transposition":
+        st.info("Ciphertext-only search: tries key widths and ranks column orders with the offline n-gram model. "
+                "The encryption tab's key is not used.")
+        max_key_length = st.slider("Maximum Key Length", 2, 12, 8)
+        timeout_sec = st.slider("Search Time Limit (seconds)", 1, 30, 5)
+        if st.button("Start Attack", type="primary"):
+            result = ColumnarTranspositionAttacker(lang_code).crack(
+                target_ciphertext,
+                max_key_length=max_key_length,
+                timeout_sec=timeout_sec,
+            )
+            if "error" in result.metadata:
+                st.error(result.metadata["error"])
+            else:
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Estimated Key", result.recovered_key)
+                c2.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                c3.metric("N-gram Score", result.metadata["score"])
+                st.warning(result.metadata["warning"])
+                if result.metadata["timed_out"]:
+                    st.info("Time limit reached; showing the best candidate found so far.")
+                st.write("Top Candidate Keys:")
+                st.dataframe(result.metadata["top_candidates"], use_container_width=True)
+                st.text_area("Recovered / Estimated Plaintext", result.recovered_plaintext, height=140)
     elif selected_algo == "6. XOR / Stream Cipher":
         attack_mode = st.radio("Attack Method", ["Crib Dragging", "Known Plaintext", "Many-Time Pad (Space Voting)"])
         st.info("Attacks assume ciphertexts were encrypted with the same keystream starting at byte 0. "
@@ -475,6 +558,35 @@ with tab_attack:
                     st.dataframe(result.metadata["top_candidates"], use_container_width=True)
                 if result.metadata["timed_out"]:
                     st.info("Time limit reached; showing the best evaluated crib position so far.")
+    elif selected_algo == "7. 2DES":
+        st.info(
+            "Meet-in-the-middle uses a known plaintext and its matching ciphertext, "
+            "then tests the recovered keys against the target ciphertext."
+        )
+        known_plaintext = st.text_area("Known Plaintext (2DES)")
+        known_ciphertext = st.text_area("Matching Known Ciphertext (hex)")
+        timeout_sec = st.slider("MITM Time Limit (seconds)", 1, 60, 10)
+        if st.button("Start MITM Attack", type="primary"):
+            result = TwoDESAttacker().crack(
+                target_ciphertext,
+                known_plaintext=known_plaintext,
+                known_ciphertext=known_ciphertext,
+                key_bits=two_des_key_bits,
+                timeout_sec=timeout_sec,
+            )
+            if "error" in result.metadata:
+                if result.metadata.get("timed_out"):
+                    st.warning(result.metadata["error"])
+                else:
+                    st.error(result.metadata["error"])
+            else:
+                c1, c2, c3 = st.columns(3)
+                c1.metric("Key 1", result.recovered_key[0])
+                c2.metric("Key 2", result.recovered_key[1])
+                c3.metric("Time (ms)", f"{result.elapsed_ms:.2f}")
+                st.caption(f"Search steps: {result.metadata['steps']:,}")
+                st.warning(result.metadata["warning"])
+                st.text_area("Recovered Plaintext", result.recovered_plaintext, height=140)
     elif selected_algo == "9. RSA":
         attack_mode = st.radio(
             "Attack Method",

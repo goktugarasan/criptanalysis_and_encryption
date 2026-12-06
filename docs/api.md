@@ -34,7 +34,9 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
 | `VigenereCipher(language="en")` | `ciphers.vigenere` | `str` keyword | Only alphabet letters advance key position |
 | `SubstitutionCipher(language="en")` | `ciphers.substitution` | `str` permutation of `lang.upper` | `generate_key()`, `validate_key(key)` |
 | `HillCipher(language="en")` | `ciphers.hill` | JSON `str` or `list[list[int]]` (2x2 or 3x3) | `parse_key(key)`, `generate_key(size=2)`, `encrypt(..., padding=True)`, `decrypt(..., padding=True)` |
+| `ColumnarTranspositionCipher(language="en")` | `ciphers.columnar_transposition` | Keyword `str` | Stable left-to-right ordering for repeated letters; case and non-letter positions are preserved |
 | `XORCipher()` | `ciphers.xor` | Hex `str` or `bytes` | `generate_key(length)`, `parse_key(key)`, `parse_ciphertext(ct)`, `decrypt_bytes(ct, key)`; `encrypt` accepts `str \| bytes` and returns hex `str` |
+| `TwoDESCipher()` | `ciphers.two_des` | Pair of 16-character hex keys | `generate_keypair(key_bits=56)`; PKCS#7-padded 8-byte blocks; `encrypt` returns hex and `decrypt_bytes` supports binary plaintext |
 | `RSACipher()` | `ciphers.rsa` | `{"e": int, "n": int}` (pub) / `{"d": int, "n": int, ...}` (priv) | `generate_keypair(bits=32, close_primes=False)`; byte-by-byte UTF-8 encryption as JSON integer list |
 | `ElGamalCipher()` | `ciphers.elgamal` | `{"p": int, "g": int, "h": int}` (pub) / `{"p": int, "g": int, "x": int}` (priv) | `generate_keypair(bits=24)`, `encrypt(plaintext, key, fixed_nonce=None)`; returns JSON `[c1, c2]` pairs |
 
@@ -63,6 +65,10 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
   - `mode="ciphertext_only"`: options `timeout_sec=10.0`, `row_candidates=64`, `block_size="auto" | 2 | 3`, `padding=True`.
 - `metadata`: `estimated_block_size`, `attempted_sizes`, `compatible_sizes`, `size_results`, `top_candidates`, `score`, `candidates_evaluated`, `timed_out`, `warning` (or `known_blocks_used`, `modulus`, `unused_partial_letters` for known plaintext).
 
+### `ColumnarTranspositionAttacker(language="en")` (`attacks.columnar_transposition_attack`)
+- `crack(ciphertext, max_key_length=12, timeout_sec=5.0, ...)`: ciphertext-only search over key widths and column orders.
+- `metadata`: `widths_searched`, `candidates_evaluated`, `score`, `timed_out`, `warning`, and ranked `top_candidates`.
+
 ### `XORAttacker(language="en")` (`attacks.xor_attack`)
 - `crack(ciphertext, mode="crib_dragging", ...)`
   - `mode="crib_dragging"`: `other_ciphertext`, `crib`, `offset=None`, `timeout_sec=5.0`, `max_candidates=10`, `language="en"|"tr"`.
@@ -74,6 +80,11 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
 ### `RSAAttacker()` (`attacks.rsa_attack`)
 - `crack(ciphertext, public_key={"e": ..., "n": ...}, mode="pollard_rho"|"fermat", timeout_sec=5.0)`
 - `metadata`: `mode`, `timed_out`, `modulus_bits`, `p`, `q`, `steps` (or `error`).
+
+### `TwoDESAttacker()` (`attacks.two_des_attack`)
+- `crack(ciphertext, known_plaintext=..., known_ciphertext=..., key_bits=8, timeout_sec=10.0)` performs a known-plaintext Meet-in-the-Middle search.
+- `key_bits` is limited to 16 per key for the interactive demo; full 56-bit DES keys are not practical to search.
+- `recovered_key` is a pair of hex DES keys; metadata includes the selected key-space size, steps, and timeout/error information.
 
 ### `ElGamalAttacker()` (`attacks.elgamal_attack`)
 - `crack(ciphertext, public_key={"p": ..., "g": ..., "h": ...}, mode="bsgs"|"nonce_reuse", timeout_sec=5.0, known_plaintext=..., known_ciphertext=...)`
