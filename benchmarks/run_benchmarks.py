@@ -6,12 +6,14 @@ Run from the repository root:
 from __future__ import annotations
 
 import csv
+import ctypes
 import importlib.metadata
 import json
 import math
 import os
 import platform
 import random
+import shutil
 import statistics
 import subprocess
 import sys
@@ -21,21 +23,28 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from attacks.aes_attack import AESAttacker
 from attacks.caesar_attack import CaesarAttacker
+from attacks.columnar_transposition_attack import ColumnarTranspositionAttacker
 from attacks.elgamal_attack import ElGamalAttacker
 from attacks.hill_attack import HillAttacker
 from attacks.rsa_attack import RSAAttacker
 from attacks.substitution_attack import SubstitutionAttacker
+from attacks.two_des_attack import TwoDESAttacker
 from attacks.vigenere_attack import VigenereAttacker
 from attacks.xor_attack import XORAttacker
+from ciphers.aes import AESCipher
 from ciphers.caesar import CaesarCipher
+from ciphers.columnar_transposition import ColumnarTranspositionCipher
 from ciphers.elgamal import ElGamalCipher
 from ciphers.hill import HillCipher
 from ciphers.rsa import RSACipher
 from ciphers.substitution import SubstitutionCipher
+from ciphers.two_des import TwoDESCipher
 from ciphers.vigenere import VigenereCipher
 from ciphers.xor import XORCipher
 from core.languages import get_language
+from plot_benchmarks import generate_benchmark_figures
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -86,7 +95,36 @@ def _package_version(name: str) -> str:
         return "not-installed"
 
 
+def _ram_gb() -> float | None:
+    if os.name == "nt":
+        class _MemoryStatusEx(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        status = _MemoryStatusEx()
+        status.dwLength = ctypes.sizeof(_MemoryStatusEx)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return round(status.ullTotalPhys / (1024 ** 3), 2)
+    meminfo = Path("/proc/meminfo")
+    if meminfo.exists():
+        for line in meminfo.read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                kb = int(line.split()[1])
+                return round(kb / (1024 ** 2), 2)
+    return None
+
+
 def _collect_environment(config: dict[str, Any]) -> dict[str, Any]:
+    disk = shutil.disk_usage(ROOT)
     return {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": _git_commit(),
@@ -94,10 +132,13 @@ def _collect_environment(config: dict[str, Any]) -> dict[str, Any]:
         "machine": platform.machine(),
         "processor": platform.processor(),
         "cpu_count": os.cpu_count(),
+        "ram_gb": _ram_gb(),
+        "disk_total_gb": round(disk.total / (1024 ** 3), 2),
+        "disk_free_gb": round(disk.free / (1024 ** 3), 2),
         "python_version": platform.python_version(),
         "packages": {
             pkg: _package_version(pkg)
-            for pkg in ("numpy", "pandas", "streamlit", "pytest")
+            for pkg in ("numpy", "pandas", "streamlit", "pytest", "pillow")
         },
         "config_version": config.get("version"),
         "runs_per_config": config.get("runs_per_config"),
@@ -123,6 +164,10 @@ def _paired_tests(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         ("substitution", "tr", "annealing", "frequency", "accuracy_pct"),
         ("hill_2x2", "en", "ciphertext_only", "known_plaintext", "elapsed_ms"),
         ("hill_3x3", "en", "ciphertext_only", "known_plaintext", "elapsed_ms"),
+        ("columnar_transposition", "en", "ciphertext_only", "single_restart", "accuracy_pct"),
+        ("columnar_transposition", "tr", "ciphertext_only", "single_restart", "accuracy_pct"),
+        ("two_des", "bytes", "mitm_10bit", "mitm_8bit", "elapsed_ms"),
+        ("aes_cbc", "bytes", "padding_oracle", "iv_reuse", "elapsed_ms"),
         ("rsa_close_primes", "bytes", "fermat", "pollard_rho", "elapsed_ms"),
         ("elgamal", "bytes", "nonce_reuse", "bsgs", "elapsed_ms"),
     ]
@@ -381,7 +426,46 @@ def run_benchmarks(config_path: Path, out_dir: Path) -> None:
                     notes=f"est_size={res_co.metadata.get('estimated_block_size')}",
                 )
 
-    # 5. XOR / Stream Cipher (Known Plaintext, Crib Dragging, Many-Time Pad)
+    # 5. Columnar Transposition (Multi-restart vs. Single-restart baseline)
+    col_cfg = algos["columnar_transposition"]
+    for lang in col_cfg["languages"]:
+        cipher = ColumnarTranspositionCipher(lang)
+        attacker = ColumnarTranspositionAttacker(lang)
+        plaintext = texts[lang]
+        for run_id in range(runs):
+            seed = base_seed + 450 + run_id
+            rng = random.Random(seed)
+            klen = col_cfg["key_lengths"][run_id % len(col_cfg["key_lengths"])]
+            key = "".join(rng.sample(cipher.lang.upper, klen))
+            ct = cipher.encrypt(plaintext, key)
+
+            res_base = attacker.crack(
+                ct,
+                max_key_length=max(col_cfg["key_lengths"]),
+                timeout_sec=col_cfg["timeout_sec"],
+                restarts=col_cfg["baseline_restarts"],
+                iterations=col_cfg["baseline_iterations"],
+                seed=seed,
+            )
+            acc_base = _letter_accuracy(plaintext, res_base.recovered_plaintext, lang)
+            record("columnar_transposition", "single_restart", lang, run_id, seed, res_base.elapsed_ms,
+                   res_base.recovered_plaintext == plaintext, acc_base, 100.0,
+                   res_base.metadata.get("candidates_evaluated", 0))
+
+            res_full = attacker.crack(
+                ct,
+                max_key_length=max(col_cfg["key_lengths"]),
+                timeout_sec=col_cfg["timeout_sec"],
+                restarts=col_cfg["restarts"],
+                iterations=col_cfg["iterations"],
+                seed=seed,
+            )
+            acc_full = _letter_accuracy(plaintext, res_full.recovered_plaintext, lang)
+            record("columnar_transposition", "ciphertext_only", lang, run_id, seed, res_full.elapsed_ms,
+                   res_full.recovered_plaintext == plaintext, acc_full, 100.0,
+                   res_full.metadata.get("candidates_evaluated", 0))
+
+    # 6. XOR / Stream Cipher (Known Plaintext, Crib Dragging, Many-Time Pad)
     xor_cfg = algos["xor"]
     xor_cipher = XORCipher()
     for lang in xor_cfg["languages"]:
@@ -426,7 +510,79 @@ def run_benchmarks(config_path: Path, out_dir: Path) -> None:
         record("xor", "many_time_pad", "en", run_id, seed, res_mtp.elapsed_ms,
                cov_mtp > 0, acc_mtp, cov_mtp, len(mtp_msgs))
 
-    # 6. RSA (Pollard's Rho vs. Fermat)
+    # 7. 2DES (Meet-in-the-Middle at 8-bit and 10-bit per key)
+    des_cfg = algos["two_des"]
+    des_cipher = TwoDESCipher()
+    des_attacker = TwoDESAttacker()
+    for key_bits in des_cfg["key_bits_list"]:
+        mask_limit = 1 << key_bits
+        for run_id in range(runs):
+            seed = base_seed + 650 + key_bits * 20 + run_id
+            rng = random.Random(seed)
+            k1 = des_cipher.key_from_index(rng.randrange(mask_limit), key_bits)
+            k2 = des_cipher.key_from_index(rng.randrange(mask_limit), key_bits)
+            keys = (k1, k2)
+            known_ct = des_cipher.encrypt(des_cfg["known_plaintext"], keys)
+            target_ct = des_cipher.encrypt(des_cfg["target_plaintext"], keys)
+
+            res_des = des_attacker.crack(
+                target_ct,
+                known_plaintext=des_cfg["known_plaintext"],
+                known_ciphertext=known_ct,
+                key_bits=key_bits,
+                timeout_sec=des_cfg["timeout_sec"],
+            )
+            ok_des = res_des.recovered_plaintext == des_cfg["target_plaintext"] and res_des.recovered_key == keys
+            record("two_des", f"mitm_{key_bits}bit", "bytes", run_id, seed, res_des.elapsed_ms,
+                   ok_des, 100.0 if ok_des else 0.0, 100.0 if ok_des else 0.0,
+                   res_des.metadata.get("steps", 0))
+
+    # 8. AES (CBC Padding Oracle vs. CBC IV Reuse)
+    aes_cfg = algos["aes_cbc"]
+    aes_cipher = AESCipher()
+    aes_attacker = AESAttacker()
+    key_len_bytes = int(aes_cfg["key_bits"]) // 8
+    for run_id in range(runs):
+        seed = base_seed + 680 + run_id
+        rng = random.Random(seed)
+        aes_key = bytes(rng.randrange(256) for _ in range(key_len_bytes))
+        iv1 = bytes(rng.randrange(256) for _ in range(16))
+
+        def oracle(candidate: bytes) -> bool:
+            try:
+                aes_cipher.decrypt_bytes(candidate, aes_key)
+                return True
+            except ValueError:
+                return False
+
+        oracle_ct = aes_cipher.encrypt(aes_cfg["oracle_plaintext"], aes_key, iv=iv1)
+        res_oracle = aes_attacker.crack(
+            oracle_ct,
+            mode="padding_oracle",
+            oracle=oracle,
+            timeout_sec=aes_cfg["timeout_sec"],
+        )
+        ok_oracle = res_oracle.recovered_plaintext == aes_cfg["oracle_plaintext"]
+        record("aes_cbc", "padding_oracle", "bytes", run_id, seed, res_oracle.elapsed_ms,
+               ok_oracle, 100.0 if ok_oracle else 0.0, 100.0 if ok_oracle else 0.0,
+               res_oracle.metadata.get("oracle_queries", 0))
+
+        ct_m1 = aes_cipher.encrypt(aes_cfg["iv_reuse_msg1"], aes_key, iv=iv1)
+        ct_m2 = aes_cipher.encrypt(aes_cfg["iv_reuse_msg2"], aes_key, iv=iv1)
+        res_iv = aes_attacker.crack(
+            ct_m1,
+            mode="iv_reuse",
+            other_ciphertext=ct_m2,
+            known_plaintext=aes_cfg["iv_reuse_msg2"],
+        )
+        shared_prefix = aes_cfg["iv_reuse_shared_prefix"]
+        ok_iv = bool(res_iv.metadata.get("iv_reused")) and res_iv.recovered_plaintext == shared_prefix
+        cov_iv = round(100.0 * len(shared_prefix.encode("utf-8")) / len(aes_cfg["iv_reuse_msg1"].encode("utf-8")), 4)
+        record("aes_cbc", "iv_reuse", "bytes", run_id, seed, res_iv.elapsed_ms,
+               ok_iv, 100.0 if ok_iv else 0.0, cov_iv if ok_iv else 0.0,
+               res_iv.metadata.get("shared_prefix_blocks", 0))
+
+    # 9. RSA (Pollard's Rho vs. Fermat)
     rsa_cfg = algos["rsa"]
     rsa_cipher = RSACipher()
     rsa_attacker = RSAAttacker()
@@ -460,7 +616,7 @@ def run_benchmarks(config_path: Path, out_dir: Path) -> None:
                res_rho_close.metadata.get("steps", 0),
                notes=f"timed_out={res_rho_close.metadata.get('timed_out', False)}")
 
-    # 7. ElGamal (BSGS vs. Nonce Reuse)
+    # 10. ElGamal (BSGS vs. Nonce Reuse)
     el_cfg = algos["elgamal"]
     el_cipher = ElGamalCipher()
     el_attacker = ElGamalAttacker()
@@ -506,7 +662,8 @@ def run_benchmarks(config_path: Path, out_dir: Path) -> None:
     write_csv(out_dir / "summary.csv", summary_rows)
     stat_rows = _paired_tests(raw_rows)
     write_csv(out_dir / "statistical_tests.csv", stat_rows)
-    print(f"Wrote {len(raw_rows)} raw rows, {len(summary_rows)} summary rows, {len(stat_rows)} statistical tests to {out_dir}")
+    generate_benchmark_figures(summary_rows, out_dir)
+    print(f"Wrote {len(raw_rows)} raw rows, {len(summary_rows)} summary rows, {len(stat_rows)} statistical tests, and figures to {out_dir}")
 
 
 if __name__ == "__main__":

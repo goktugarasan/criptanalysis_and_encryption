@@ -6,7 +6,7 @@
 
 ```text
 +-------------------------------------------------------------------------+
-|                       Presentation Layer (app.py)                       |
+|        Presentation Layer (app.py + src/ui/: crypto_tab, attack_tab)    |
 |  Streamlit UI: Sidebar Algorithm & Language Selector,                   |
 |  Encrypt / Decrypt Tab, Cryptanalysis (Crack) Tab                       |
 +-----------------------------------+-------------------------------------+
@@ -15,14 +15,14 @@
           v                                                   v
 +-----------------------------+               +-----------------------------+
 |     Cipher Modules          |               |     Attack Modules          |
-|     (src/ciphers/)          |               |     (src/attacks/)          |
-| - CaesarCipher              |               | - CaesarAttacker            |
-| - VigenereCipher            |               | - VigenereAttacker          |
+|     (src/ciphers/)          |  decrypt() /  |     (src/attacks/)          |
+| - CaesarCipher              |<-- parse -----| - CaesarAttacker            |
+| - VigenereCipher            |  (stateless)  | - VigenereAttacker          |
 | - SubstitutionCipher        |               | - SubstitutionAttacker      |
 | - HillCipher                |               | - HillAttacker              |
 | - ColumnarTranspositionCipher |              | - ColumnarTranspositionAttacker |
 | - XORCipher                 |               | - XORAttacker               |
-| - TwoDESCipher               |               | - TwoDESAttacker             |
+| - TwoDESCipher              |               | - TwoDESAttacker            |
 | - AESCipher                 |               | - AESAttacker               |
 | - RSACipher                 |               | - RSAAttacker               |
 | - ElGamalCipher             |               | - ElGamalAttacker           |
@@ -36,6 +36,7 @@
 | - BaseCipher (abstract encrypt/decrypt contract)                        |
 | - BaseAttacker & AttackResult (standardized crack() result dataclass)   |
 | - LanguageConfig: ENGLISH (26) & TURKISH (29) alphabets & frequencies   |
+| - ngram (cached 3/4-gram loader/normalizer) & primes (Miller-Rabin)     |
 +-------------------------------------+-----------------------------------+
                                       |
                                       v
@@ -46,15 +47,17 @@
 +-------------------------------------------------------------------------+
 ```
 
+![System Architecture](architecture.png)
+
 ## 2. Directory Layout
 
 | Path | Purpose |
 | --- | --- |
-| `app.py` | Interactive Streamlit web interface for encryption, decryption, and cryptanalysis |
-| `src/core/` | Abstract base classes (`BaseCipher`, `BaseAttacker`, `AttackResult`) and language definitions (`ENGLISH`, `TURKISH`) |
+| `app.py` | Streamlit entrypoint wiring sidebar controls and delegating to `src/ui/` |
+| `src/core/` | Abstract base classes (`BaseCipher`, `BaseAttacker`, `AttackResult`), `languages.py`, `ngram.py`, and `primes.py` |
 | `src/ciphers/` | From-scratch cipher implementations inheriting `BaseCipher` |
 | `src/attacks/` | Cryptanalysis modules inheriting `BaseAttacker` and returning `AttackResult` |
-| `src/ui/` | UI package placeholder for future modularization of `app.py` |
+| `src/ui/` | Modular Streamlit UI components (`components.py`, `crypto_tab.py`, `attack_tab.py`) |
 | `data/substitution/` | Offline character trigram/quadgram models (`en.json`, `tr.json`) and `build_models.py` |
 | `tests/` | Unit, statistical recovery, process-isolation, and Streamlit `AppTest` UI tests |
 | `benchmarks/` | Multi-run seeded benchmark scripts, configuration (`config.json`), and raw/summary CSV outputs |
@@ -74,12 +77,13 @@
 
 3. **Attacker Contract (`src/core/base_attacker.py`)**:
    - Every attacker inherits from `BaseAttacker`, implements `crack(ciphertext, **kwargs) -> AttackResult`, and reports `recovered_plaintext`, `recovered_key`, `elapsed_ms`, optional `accuracy`, and structured `metadata` (scores, candidate lists, timeout flags, warnings, or error messages).
-   - **Session Isolation**: Attack modules for classical ciphers and XOR never read encryption session state or call cipher encryption/key-generation routines during cryptanalysis.
+   - **Session Isolation**: Attack modules for classical ciphers and XOR never read encryption session state or call cipher encryption/key-generation routines during cryptanalysis. Attackers import from `src/ciphers/` strictly for stateless ciphertext parsing, candidate decryption verification, or block transform primitives (`_key_schedule`/`_transform_block` in `TwoDESAttacker`).
    - `TwoDESAttacker` uses only the target ciphertext, a matching known-plaintext pair, and an explicitly selected reduced key-space size; it does not read the UI's generated keys.
 
-4. **Shared Statistical Scoring (`src/attacks/substitution_attack.py`)**:
-   - `_load_model(language)` caches (`@lru_cache`) a flat lookup table of interpolated log-probabilities over `(|alphabet| + 1)^4` 4-gram codes (with word boundaries collapsed to `' '` and trigram backoff for unseen quadgrams).
-   - This shared model powers `SubstitutionAttacker` (incremental swap-delta simulated annealing), `HillAttacker` (2x2/3x3 ciphertext-only ranking and marginalized bigram pruning), and `XORAttacker` (crib-dragging fragment scoring).
+4. **Shared Statistical Scoring & Primality Helpers (`src/core/ngram.py`, `src/core/primes.py`)**:
+   - `core.ngram.load_model(language)` caches (`@lru_cache`) a flat lookup table of interpolated log-probabilities over `(|alphabet| + 1)^4` 4-gram codes (with word boundaries collapsed to `' '` and trigram backoff for unseen quadgrams).
+   - This shared core module powers `SubstitutionAttacker` (incremental swap-delta simulated annealing), `HillAttacker` (2x2/3x3 ciphertext-only ranking and marginalized bigram pruning), `ColumnarTranspositionAttacker`, and `XORAttacker` (crib-dragging fragment scoring), eliminating cross-attacker dependencies.
+   - `core.primes` provides shared Miller-Rabin primality testing (`is_probable_prime`) and prime generation helpers used by both `RSACipher` and `ElGamalCipher`.
 
 ## 4. Implementation Status
 

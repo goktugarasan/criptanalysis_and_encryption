@@ -24,6 +24,14 @@ All modules live under `src/` (configured on `pythonpath` in `pyproject.toml`). 
 - `lang.alphabet_size -> int`
 - `lang.normalize_letters(text: str) -> list[str]`
 
+### `N-gram Model Loader` (`core.ngram`)
+- `normalize_for_model(text: str, language: LanguageConfig) -> str`: normalizes text for 3/4-gram scoring with word boundaries collapsed to spaces.
+- `load_model(language: str) -> tuple[list[float], int]`: cached (`@lru_cache`) interpolated trigram/quadgram log-probability table.
+
+### `Primality Helpers` (`core.primes`)
+- `is_probable_prime(n: int, rounds: int = 12) -> bool`: Miller-Rabin primality test.
+- `generate_prime(bits: int) -> int`, `next_prime(start: int) -> int`, `generate_safe_prime(bits: int) -> tuple[int, int]`.
+
 ---
 
 ## Ciphers (`src/ciphers/`)

@@ -30,6 +30,15 @@
       "row_candidates": 64,
       "timeout_sec": 10.0
     },
+    "columnar_transposition": {
+      "languages": ["en", "tr"],
+      "key_lengths": [4, 5],
+      "restarts": 3,
+      "iterations": 350,
+      "baseline_restarts": 1,
+      "baseline_iterations": 15,
+      "timeout_sec": 15.0
+    },
     "xor": {
       "languages": ["en", "tr"],
       "crib_en": "the final report",
@@ -46,6 +55,20 @@
         "Always rotate encryption keys regularly."
       ],
       "timeout_sec": 5.0
+    },
+    "two_des": {
+      "key_bits_list": [8, 10],
+      "timeout_sec": 10.0,
+      "known_plaintext": "Known 2DES header block.",
+      "target_plaintext": "Secret 2DES payload 2026!"
+    },
+    "aes_cbc": {
+      "key_bits": 128,
+      "timeout_sec": 10.0,
+      "oracle_plaintext": "AES-CBC oracle benchmark 2026!",
+      "iv_reuse_shared_prefix": "HEADER-BLOCK-001",
+      "iv_reuse_msg1": "HEADER-BLOCK-001secret-alpha-payload",
+      "iv_reuse_msg2": "HEADER-BLOCK-001public-other-payload"
     },
     "rsa": {
       "standard_bits": 36,

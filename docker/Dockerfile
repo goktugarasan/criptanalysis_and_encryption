@@ -12,6 +12,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY app.py ./
 COPY src/ ./src/
 COPY data/ ./data/
+COPY docs/ ./docs/
 COPY tests/ ./tests/
 COPY benchmarks/ ./benchmarks/
 

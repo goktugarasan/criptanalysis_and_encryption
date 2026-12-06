@@ -3,10 +3,10 @@ import time
 from collections import Counter
 from typing import Any
 
-from attacks.substitution_attack import _load_model, _normalize_for_model
 from ciphers.xor import XORCipher
 from core.base_attacker import AttackResult, BaseAttacker
 from core.languages import get_language
+from core.ngram import load_model as _load_model, normalize_for_model as _normalize_for_model
 
 
 class XORAttacker(BaseAttacker):

@@ -30,19 +30,22 @@ From-scratch Python implementation and empirical cryptanalysis of classical and 
 
 ## Architecture
 
+![System Architecture](docs/architecture.png)
+
 ```mermaid
 flowchart TD
-    UI["Presentation Layer: Streamlit UI (app.py)"]
+    UI["Presentation Layer: Streamlit UI (app.py + src/ui/)"]
     Ciphers["Cipher Modules (src/ciphers/)"]
     Attacks["Attack Modules (src/attacks/)"]
-    Core["Core Contracts & Languages (src/core/: BaseCipher, BaseAttacker, AttackResult, EN/TR)"]
+    Core["Core Contracts, Languages & Math (src/core/: BaseCipher, BaseAttacker, LanguageConfig, ngram, primes)"]
     Data["Offline N-gram Models (data/substitution/en.json, tr.json)"]
 
     UI --> Ciphers
     UI --> Attacks
+    Attacks -. "stateless decrypt / parse" .-> Ciphers
     Ciphers --> Core
     Attacks --> Core
-    Attacks --> Data
+    Core --> Data
 ```
 
 Detailed documentation: [Architecture](docs/architecture.md) · [Python API](docs/api.md) · [User Guide](docs/user_guide.md)
@@ -79,29 +82,35 @@ docker compose -f docker/docker-compose.yml up --build
 
 ## Benchmarks & Results Summary
 
-Reproduce all benchmark tables and raw CSV outputs (`10` seeded runs per configuration after warm-up) with a single command:
+Reproduce all benchmark tables, raw CSV outputs, and monochrome figures (`10` seeded runs per configuration after warm-up) with a single command:
 
 ```bash
 python benchmarks/run_benchmarks.py
 ```
 
+![Benchmark Results](benchmarks/results/benchmark_results.png)
+
 Summary from [benchmarks/results/summary.csv](benchmarks/results/summary.csv) and [benchmarks/results/statistical_tests.csv](benchmarks/results/statistical_tests.csv) (see [benchmarks/README.md](benchmarks/README.md) and [benchmarks/results/environment.json](benchmarks/results/environment.json) for hardware/software specs):
 
 | Algorithm / Attack | Lang | Runs | Success Rate | Mean Latency ± SD | Accuracy / Coverage |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Caesar (`log_likelihood`) | EN / TR | 10 | 100.0% / 100.0% | 13.45 ± 0.94 ms / 12.98 ± 0.94 ms | 100.0% / 100.0% |
-| Vigenère (`kasiski_ioc_bic`) | EN / TR | 10 | 100.0% / 100.0% | 42.68 ± 8.34 ms / 49.48 ± 8.82 ms | 100.0% / 100.0% |
-| Substitution (`frequency` baseline) | EN / TR | 10 | 0.0% / 0.0% | 0.18 ± 0.04 ms / 0.27 ± 0.07 ms | 36.63% / 37.10% |
-| Substitution (`annealing`, *p* = 0.001953) | EN / TR | 10 | 100.0% / 100.0% | 4193.39 ± 482.81 ms / 3725.95 ± 282.08 ms | 100.0% / 100.0% |
-| Hill 2×2 (`known_plaintext` / `ciphertext_only`) | EN | 10 | 100.0% / 100.0% | 0.96 ± 0.21 ms / 962.55 ± 51.65 ms | 100.0% / 100.0% |
-| Hill 2×2 (`known_plaintext` / `ciphertext_only`) | TR | 10 | 100.0% / 100.0% | 0.87 ± 0.16 ms / 114.87 ± 7.59 ms | 100.0% / 100.0% |
-| Hill 3×3 (`known_plaintext` / `ciphertext_only`) | EN | 10 | 100.0% / 100.0% | 1.02 ± 0.18 ms / 953.05 ± 38.73 ms | 100.0% / 100.0% |
-| Hill 3×3 (`known_plaintext` / `ciphertext_only`) | TR | 10 | 100.0% / 100.0% | 0.99 ± 0.17 ms / 1378.61 ± 74.22 ms | 100.0% / 100.0% |
-| XOR (`known_plaintext`) | EN / TR | 10 | 100.0% / 100.0% | 0.08 ± 0.02 ms / 0.08 ± 0.02 ms | 100.0% / 100.0% |
-| XOR (`crib_dragging` / `many_time_pad`) | EN | 10 | 100.0% / 100.0% | 0.71 ± 0.15 ms / 0.37 ± 0.08 ms | 43.24% / 45.00% (52.5% cov.) |
-| RSA (`pollard_rho` 36-bit) | bytes | 10 | 100.0% | 0.57 ± 0.14 ms | 100.0% |
-| RSA 96-bit `p ≈ q` (`fermat` vs `pollard_rho`) | bytes | 10 | 100.0% vs 0.0% | 0.94 ± 0.12 ms vs 503.97 ± 2.13 ms | 100.0% vs 0.0% (*p* = 0.001953) |
-| ElGamal (`bsgs` 20-bit / `nonce_reuse` 64-bit) | bytes | 10 | 100.0% / 100.0% | 0.60 ± 0.23 ms / 0.18 ± 0.03 ms | 100.0% / 100.0% (*p* = 0.001953) |
+| Caesar (`log_likelihood`) | EN / TR | 10 | 100.0% / 100.0% | 10.40 ± 0.50 ms / 12.40 ± 1.20 ms | 100.0% / 100.0% |
+| Vigenère (`kasiski_ioc_bic`) | EN / TR | 10 | 100.0% / 100.0% | 38.84 ± 6.35 ms / 50.89 ± 9.95 ms | 100.0% / 100.0% |
+| Substitution (`frequency` baseline) | EN / TR | 10 | 0.0% / 0.0% | 0.17 ± 0.02 ms / 0.22 ± 0.04 ms | 36.63% / 37.10% |
+| Substitution (`annealing`, *p* = 0.001953) | EN / TR | 10 | 100.0% / 100.0% | 3939.40 ± 294.52 ms / 3430.37 ± 145.93 ms | 100.0% / 100.0% |
+| Hill 2×2 (`known_plaintext` / `ciphertext_only`) | EN | 10 | 100.0% / 100.0% | 0.96 ± 0.19 ms / 940.23 ± 45.15 ms | 100.0% / 100.0% |
+| Hill 2×2 (`known_plaintext` / `ciphertext_only`) | TR | 10 | 100.0% / 100.0% | 0.92 ± 0.19 ms / 124.83 ± 16.58 ms | 100.0% / 100.0% |
+| Hill 3×3 (`known_plaintext` / `ciphertext_only`) | EN | 10 | 100.0% / 100.0% | 1.05 ± 0.18 ms / 934.54 ± 44.06 ms | 100.0% / 100.0% |
+| Hill 3×3 (`known_plaintext` / `ciphertext_only`) | TR | 10 | 100.0% / 100.0% | 1.19 ± 0.30 ms / 1310.79 ± 71.81 ms | 100.0% / 100.0% |
+| Columnar Transposition (`single_restart` baseline) | EN / TR | 10 | 50.0% / 20.0% | 60.53 ± 5.39 ms / 60.47 ± 5.08 ms | 58.23% / 29.78% |
+| Columnar Transposition (`ciphertext_only`) | EN / TR | 10 | 100.0% / 100.0% | 3808.93 ± 65.29 ms / 3846.23 ± 74.65 ms | 100.0% / 100.0% (*p* = 0.0625 / 0.007812) |
+| XOR (`known_plaintext`) | EN / TR | 10 | 100.0% / 100.0% | 0.08 ± 0.06 ms / 0.08 ± 0.03 ms | 100.0% / 100.0% |
+| XOR (`crib_dragging` / `many_time_pad`) | EN | 10 | 100.0% / 100.0% | 0.72 ± 0.19 ms / 0.32 ± 0.07 ms | 43.24% / 45.00% (52.5% cov.) |
+| 2DES (`mitm_8bit` vs `mitm_10bit`) | bytes | 10 | 100.0% / 100.0% | 189.08 ± 38.49 ms vs 749.79 ± 134.70 ms | 100.0% / 100.0% (*p* = 0.001953) |
+| AES-CBC (`iv_reuse` vs `padding_oracle`) | bytes | 10 | 100.0% / 100.0% | 0.03 ± 0.03 ms vs 541.36 ± 34.66 ms | 100.0% (44.44% cov.) / 100.0% (*p* = 0.001953) |
+| RSA (`pollard_rho` 36-bit) | bytes | 10 | 100.0% | 0.55 ± 0.16 ms | 100.0% |
+| RSA 96-bit `p ≈ q` (`fermat` vs `pollard_rho`) | bytes | 10 | 100.0% vs 0.0% | 1.02 ± 0.18 ms vs 503.47 ± 2.56 ms | 100.0% vs 0.0% (*p* = 0.001953) |
+| ElGamal (`bsgs` 20-bit / `nonce_reuse` 64-bit) | bytes | 10 | 100.0% / 100.0% | 0.53 ± 0.13 ms / 0.28 ± 0.11 ms | 100.0% / 100.0% (*p* = 0.003906) |
 
 ## Citation
 

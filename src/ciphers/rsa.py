@@ -2,26 +2,8 @@ import json
 import math
 import random
 
-from ciphers.elgamal import _is_probable_prime
 from core.base_cipher import BaseCipher
-
-
-def _generate_prime(bits: int) -> int:
-    """Generate a random prime of the requested bit length."""
-    if bits < 8:
-        raise ValueError("Each prime must be at least 8 bits so n > 256 for UTF-8 bytes.")
-    while True:
-        candidate = random.getrandbits(bits) | (1 << (bits - 1)) | 1
-        if _is_probable_prime(candidate):
-            return candidate
-
-
-def _next_prime(start: int) -> int:
-    """Return the first prime >= start."""
-    candidate = start if start % 2 == 1 else start + 1
-    while not _is_probable_prime(candidate):
-        candidate += 2
-    return candidate
+from core.primes import generate_prime as _generate_prime, next_prime as _next_prime
 
 
 class RSACipher(BaseCipher):

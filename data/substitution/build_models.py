@@ -12,8 +12,8 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from attacks.substitution_attack import _normalize_for_model
 from core.languages import get_language
+from core.ngram import normalize_for_model as _normalize_for_model
 
 SOURCES = {
     "en": ("UD_English-EWT", "en_ewt", "CC BY-SA 4.0"),

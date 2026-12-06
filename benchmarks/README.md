@@ -12,10 +12,11 @@ python benchmarks/run_benchmarks.py
 
 ## Outputs (`benchmarks/results/`)
 
-- `environment.json`: Hardware/OS/Python/package metadata, git commit, and run configuration.
+- `environment.json`: Hardware (CPU, RAM, storage)/OS/Python/package metadata, git commit, and run configuration.
 - `raw_results.csv`: Per-run raw measurements (`algorithm`, `method`, `language`, `run_id`, `seed`, `elapsed_ms`, `success`, `accuracy_pct`, `coverage_pct`, `steps_or_evals`, `notes`).
-- `summary.csv`: Aggregated `mean`, `std`, `median`, `min`, `max`, 95% confidence interval half-width (`elapsed_ms_ci95_half`), and `success_rate_pct` across `10` seeded runs per configuration.
+- `summary.csv`: Aggregated `mean`, `std`, `median`, `min`, `max`, 95% confidence interval half-width (`elapsed_ms_ci95_half`), and `success_rate_pct` across `10` seeded runs per configuration for all 10 implemented algorithms.
 - `statistical_tests.csv`: Paired `t`-statistics and exact sign-flip permutation `p`-values comparing attack variants and baselines.
+- `benchmark_results.png` & `benchmark_results.svg`: Monochrome (grayscale, 300 DPI PNG + vector SVG) summary figures plotting mean latency ± SD and success rate / accuracy across all benchmarked configurations.
 
 ## Metrics
 
