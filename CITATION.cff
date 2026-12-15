@@ -3,6 +3,7 @@ title: "Cryptanalysis & Encryption Lab"
 message: "If you use this software or its benchmark suite, please cite it using the metadata below."
 type: software
 version: "1.0.0"
+doi: "10.5281/zenodo.25249889"
 date-released: "2026-12-06"
 license: MIT
 repository-code: "https://github.com/goktugarasan/criptanalysis_and_encryption"
